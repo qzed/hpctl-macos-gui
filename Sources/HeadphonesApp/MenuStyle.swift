@@ -18,6 +18,18 @@ struct MenuItemStyle: ButtonStyle {
     }
 }
 
+extension View {
+    /// Align this with the titles of menu items, with an optional background.
+    func menuItemPadding(background: some ShapeStyle = .clear, in shape: some Shape = .rect) -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, MenuMetrics.inset - MenuMetrics.margin)
+            .padding(.vertical, 6)
+            .background(background, in: shape)
+            .contentShape(.rect)
+            .padding(.horizontal, MenuMetrics.margin)
+    }
+}
+
 private struct MenuItem<Label: View>: View {
     let label: Label
     let isPressed: Bool
@@ -26,13 +38,8 @@ private struct MenuItem<Label: View>: View {
 
     var body: some View {
         label
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, MenuMetrics.inset - MenuMetrics.margin)
-            .padding(.vertical, 6)
-            .background(.primary.opacity(isPressed ? 0.26 : hover.isActive ? 0.17 : 0), in: shape)
-            .contentShape(.rect)
+            .menuItemPadding(background: .primary.opacity(isPressed ? 0.26 : hover.isActive ? 0.17 : 0), in: shape)
             .onHover { hover.isActive = $0 }
-            .padding(.horizontal, MenuMetrics.margin)
     }
 
     /// Follows the corners of the menu.

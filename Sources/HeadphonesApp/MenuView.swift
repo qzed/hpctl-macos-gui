@@ -6,37 +6,40 @@ import SwiftUI
 struct MenuView: View {
     let model: AppModel
 
-    private var connected: [DeviceModel] { model.devices.filter(\.status.state.isConnected) }
-    private var others: [DeviceModel] { model.devices.filter { !$0.status.state.isConnected } }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Group {
-                if let message = model.bluetooth.message {
-                    VStack(alignment: .leading, spacing: 10) {
-                        MessageView(message: message)
-                        if model.bluetooth == .notPermitted {
-                            Button("Open System Settings…") { openBluetoothSettings() }
-                        }
-                    }
-                } else if connected.isEmpty {
-                    MessageView(message: Message(title: "No headphones connected"))
-                } else {
-                    VStack(alignment: .leading, spacing: 18) {
-                        ForEach(connected) { DeviceView(device: $0) }
+            if let message = model.bluetooth.message {
+                VStack(alignment: .leading, spacing: 10) {
+                    MessageView(message: message)
+                    if model.bluetooth == .notPermitted {
+                        Button("Open System Settings…") { openBluetoothSettings() }
                     }
                 }
+                .padding(MenuMetrics.inset)
+            } else if model.connected.isEmpty {
+                MessageView(message: Message(title: "No headphones connected"))
+                    .padding(MenuMetrics.inset)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(model.connected) { device in
+                        DeviceView(
+                            device: device,
+                            isCollapsed: model.isCollapsed(device),
+                            toggle: model.isCollapsible ? { model.toggleCollapsed(device) } : nil
+                        )
+                    }
+                }
+                .padding(.vertical, MenuMetrics.margin)
             }
-            .padding(MenuMetrics.inset)
 
-            if model.bluetooth == .on, !others.isEmpty {
+            if model.bluetooth == .on, !model.notConnected.isEmpty {
                 MenuDivider()
                 Text("Not Connected")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, MenuMetrics.inset)
                     .padding(.vertical, 4)
-                ForEach(others) { device in
+                ForEach(model.notConnected) { device in
                     HStack(spacing: 10) {
                         DeviceIcon(status: device.status)
                         Text(device.status.title)
@@ -71,28 +74,54 @@ struct MenuView: View {
 struct DeviceView: View {
     let device: DeviceModel
 
+    /// Whether to only show a summary.
+    let isCollapsed: Bool
+
+    /// Collapse or expand this. Nothing if that is not possible.
+    let toggle: (() -> Void)?
+
     private var status: DeviceStatus { device.status }
 
-    private var details: String? {
-        switch status.state {
-        case .connecting: "Connecting…"
-        case .ready: status.remaining
-        case .disconnected, .failed: nil
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let toggle {
+                Button(action: toggle) { header }
+                    .buttonStyle(MenuItemStyle())
+                    .accessibilityValue(isCollapsed ? "Collapsed" : "Expanded")
+            } else {
+                header.menuItemPadding()
+            }
+
+            if !isCollapsed {
+                content
+                    .padding(.horizontal, MenuMetrics.inset)
+                    .padding(.bottom, 10)
+            }
         }
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                DeviceIcon(status: status)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(status.title).fontWeight(.semibold)
-                    if let details {
-                        Text(details).font(.subheadline).foregroundStyle(.secondary)
-                    }
+    private var header: some View {
+        HStack(spacing: 10) {
+            DeviceIcon(status: status)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(status.title).fontWeight(.semibold)
+                if let details = isCollapsed ? status.summary : status.details, !details.isEmpty {
+                    Text(details).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
+            if toggle != nil {
+                Spacer()
+                Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 12)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
 
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 12) {
             if let error = status.state.error {
                 MessageView(message: error.message)
                 if case .failed = status.state {

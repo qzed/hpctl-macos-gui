@@ -23,6 +23,9 @@ struct MenuViewTests {
         let blocked = noiseControl("anc", blocked: "Needs both earbuds.")
         try await show("blocked", [buds(.ready, left: nil, properties: blocked)])
         try await show("reconnecting", [buds(.connecting(error: nil), properties: noiseControl("anc"))])
+        let two = [buds(.ready, properties: noiseControl("anc")), headset]
+        try await show("collapsed", two, collapsed: ["0"])
+        try await show("both-collapsed", two, collapsed: ["0", "1"])
         try await show("one-bud", [buds(.ready, left: nil)])
         try await show("connecting", [buds(.connecting(error: nil))])
         try await show("in-use", [buds(.failed(error: error(.notAccepted)))])
@@ -32,15 +35,25 @@ struct MenuViewTests {
         try await show("not-permitted", [], bluetooth: .notPermitted)
     }
 
-    private func show(_ name: String, _ devices: [DeviceStatus], bluetooth: BluetoothState = .on) async throws {
+    private func show(
+        _ name: String, _ devices: [DeviceStatus], bluetooth: BluetoothState = .on, collapsed: [String] = []
+    ) async throws {
+        let suite = "HeadphonesAppTests.menu"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
         let manager = FakeManager()
-        let model = AppModel(manager: manager)
+        let model = AppModel(manager: manager, defaults: defaults)
         model.start()
         manager.bluetooth.source.send(bluetooth)
         manager.devices.source.send(devices.enumerated().map { FakeDevice("\($0)", $1) })
 
         for _ in 0..<1000 where model.devices.count != devices.count || model.bluetooth != bluetooth {
             try await Task.sleep(for: .milliseconds(2))
+        }
+
+        for device in model.devices where collapsed.contains(device.id) {
+            model.toggleCollapsed(device)
         }
 
         let view = NSHostingView(rootView: MenuView(model: model).background(Color(nsColor: .windowBackgroundColor)))

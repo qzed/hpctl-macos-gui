@@ -61,6 +61,25 @@ extension DeviceStatus {
 
     var symbol: String { battery.contains { $0.part == .left || $0.part == .right } ? "earbuds" : "headphones" }
 
+    /// What to show below the name.
+    var details: String? {
+        switch state {
+        case .connecting: "Connecting…"
+        case .ready: remaining
+        case .disconnected, .failed: nil
+        }
+    }
+
+    /// Same if nothing else is shown.
+    var summary: String? {
+        if let error = state.error { return error.message.title }
+        guard state == .ready else { return details }
+
+        // The first battery that will be empty.
+        let percent = battery.filter { $0.part != .case }.compactMap(\.percent).min()
+        return [percent.map { "\($0)%" }, remaining].compactMap { $0 }.joined(separator: " · ")
+    }
+
     /// For how long the headphones can still be used, i.e. until the first
     /// battery is empty.
     var remaining: String? {

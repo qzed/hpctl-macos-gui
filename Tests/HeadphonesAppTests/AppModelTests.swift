@@ -1,3 +1,4 @@
+import Foundation
 import HeadphonesCore
 import Testing
 
@@ -76,6 +77,37 @@ struct AppModelTests {
         #expect(device.failure == nil)
 
         device.close()
+    }
+
+    @Test func collapse() async throws {
+        let name = "HeadphonesAppTests.collapse"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let manager = FakeManager()
+        let model = AppModel(manager: manager, defaults: defaults)
+        model.start()
+        let (first, second) = (FakeDevice("1", buds(.ready)), FakeDevice("2", buds(.ready)))
+        manager.devices.source.send([first, second])
+        try await wait { model.devices.count == 2 }
+
+        model.toggleCollapsed(model.devices[0])
+        #expect(model.devices.map(model.isCollapsed) == [true, false])
+
+        // Always expanded if there are no others.
+        second.updates.source.send(buds(.disconnected))
+        try await wait { !model.isCollapsible }
+        #expect(!model.isCollapsed(model.devices[0]))
+
+        // Still known after starting again.
+        second.updates.source.send(buds(.ready))
+        try await wait { model.isCollapsible }
+        let other = AppModel(manager: FakeManager(), defaults: defaults)
+        #expect(other.collapsed == ["1"])
+
+        model.toggleCollapsed(model.devices[0])
+        #expect(model.devices.map(model.isCollapsed) == [false, false])
+        await model.stop()
     }
 
     /// The manager stops if Bluetooth is not allowed.

@@ -1,3 +1,4 @@
+import Foundation
 import HeadphonesCore
 import Observation
 
@@ -10,11 +11,38 @@ final class AppModel {
     /// All headphones that have been found, including those not connected.
     private(set) var devices: [DeviceModel] = []
 
+    /// IDs of the headphones that only show a summary while there are others.
+    private(set) var collapsed: Set<String> {
+        didSet { defaults.set(collapsed.sorted(), forKey: Self.collapsedKey) }
+    }
+
+    private static let collapsedKey = "collapsedDevices"
+
     private let manager: HeadphonesManager
+    private let defaults: UserDefaults
     private var tasks: [Task<Void, Never>] = []
 
-    init(manager: HeadphonesManager) {
+    init(manager: HeadphonesManager, defaults: UserDefaults = .standard) {
         self.manager = manager
+        self.defaults = defaults
+        collapsed = Set(defaults.stringArray(forKey: Self.collapsedKey) ?? [])
+    }
+
+    /// Headphones connected to this Mac, even if their settings are not available.
+    var connected: [DeviceModel] { devices.filter(\.status.state.isConnected) }
+
+    var notConnected: [DeviceModel] { devices.filter { !$0.status.state.isConnected } }
+
+    /// Whether headphones can be collapsed, which is of no use for single ones.
+    var isCollapsible: Bool { connected.count > 1 }
+
+    func isCollapsed(_ device: DeviceModel) -> Bool {
+        isCollapsible && collapsed.contains(device.id)
+    }
+
+    /// Collapse or expand headphones, also for the next time they are connected.
+    func toggleCollapsed(_ device: DeviceModel) {
+        collapsed.formSymmetricDifference([device.id])
     }
 
     /// Start looking for headphones. Asks for permission the first time.

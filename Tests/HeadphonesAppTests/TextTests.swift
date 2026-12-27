@@ -20,6 +20,16 @@ struct TextTests {
         #expect(DeviceStatus(name: nil, state: .ready, battery: [level]).remaining == nil)
     }
 
+    @Test func summary() {
+        #expect(buds(.ready).summary == "75% · 6 h 30 min left")
+        #expect(buds(.connecting(error: nil)).summary == "Connecting…")
+        #expect(DeviceStatus(name: nil, state: .ready, battery: []).summary == "")
+
+        let error = ErrorInfo(kind: .notAccepted, message: "")
+        #expect(buds(.failed(error: error)).summary == "May be in use by another app")
+        #expect(buds(.connecting(error: error)).summary == "May be in use by another app")
+    }
+
     @Test func symbol() {
         let status = { DeviceStatus(name: nil, state: .ready, battery: $0) }
         let level = { BatteryLevel(part: $0, percent: 50, charging: nil, remaining: nil) }
