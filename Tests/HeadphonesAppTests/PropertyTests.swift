@@ -1,6 +1,4 @@
-import AppKit
 import HeadphonesCore
-import SwiftUI
 import Testing
 
 @testable import HeadphonesApp
@@ -38,28 +36,5 @@ struct PropertyTests {
 
         properties[0].value = .choice(number: 50)
         #expect(properties[0].valueLabel == "Unknown")
-    }
-}
-
-@MainActor
-struct SegmentedControlTests {
-    /// Shows the actual value, and not one that has been refused.
-    @Test func select() {
-        var value: PropertyValue? = .int(value: 3)
-        var isRefused = true
-        let binding = Binding(get: { value }, set: { if !isRefused { value = $0 } })
-
-        let options = noiseControl("transparency")[2].options
-        let coordinator = SegmentedControl(label: "Level", options: options, value: binding).makeCoordinator()
-        let control = NSSegmentedControl(labels: options.map(\.label), trackingMode: .selectOne, target: nil, action: nil)
-
-        control.selectedSegment = 5
-        coordinator.select(control)
-        #expect(value == .int(value: 3) && control.selectedSegment == 3)
-
-        isRefused = false
-        control.selectedSegment = 5
-        coordinator.select(control)
-        #expect(value == .int(value: 5))
     }
 }

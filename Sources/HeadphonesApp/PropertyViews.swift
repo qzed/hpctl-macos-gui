@@ -81,14 +81,8 @@ struct ModePicker: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                    .background(
-                        isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary),
-                        in: .rect(cornerRadius: 12, style: .continuous)
-                    )
-                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(OptionStyle(isSelected: isSelected, cornerRadius: 12, isFilled: true))
                 .help(option.description ?? "")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
@@ -109,17 +103,39 @@ struct OptionPicker: View {
         if fits {
             VStack(alignment: .leading, spacing: 5) {
                 Text(label).accessibilityHidden(true)
-                SegmentedControl(label: label, options: options, value: $value)
+                segments.accessibilityRepresentation { picker.pickerStyle(.segmented).labelsHidden() }
             }
         } else {
-            Picker(selection: $value) {
-                ForEach(options) { option in
-                    Text(option.label).tag(Optional(option.value))
+            picker.pickerStyle(.menu)
+        }
+    }
+
+    /// Like a segmented picker, which does not use all of the width, and does not
+    /// react to the mouse.
+    private var segments: some View {
+        HStack(spacing: 2) {
+            ForEach(options) { option in
+                Button { value = option.value } label: {
+                    Text(option.label)
+                        .monospacedDigit()
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 3)
                 }
-            } label: {
-                Text(label).frame(maxWidth: .infinity, alignment: .leading)
+                .buttonStyle(OptionStyle(isSelected: option.value == value, cornerRadius: 6))
+                .help(option.description ?? "")
             }
-            .pickerStyle(.menu)
+        }
+        .padding(2)
+        .background(.quaternary, in: .rect(cornerRadius: 8, style: .continuous))
+    }
+
+    private var picker: some View {
+        Picker(selection: $value) {
+            ForEach(options) { option in
+                Text(option.label).tag(Optional(option.value))
+            }
+        } label: {
+            Text(label).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

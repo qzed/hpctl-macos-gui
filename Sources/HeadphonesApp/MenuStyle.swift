@@ -43,11 +43,62 @@ private struct MenuItem<Label: View>: View {
             AnyShape(.rect(cornerRadius: 6, style: .continuous))
         }
     }
+}
 
-    /// `State` would require Xcode, see the README.
-    private final class Hover: ObservableObject {
-        @Published var isActive = false
+/// One of several options next to each other, highlighted if it is selected or
+/// the mouse is over it.
+struct OptionStyle: ButtonStyle {
+    let isSelected: Bool
+    let cornerRadius: CGFloat
+
+    /// Whether to show a background if it is not highlighted.
+    var isFilled = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        OptionLabel(style: self, label: configuration.label, isPressed: configuration.isPressed)
     }
+}
+
+private struct OptionLabel<Label: View>: View {
+    let style: OptionStyle
+    let label: Label
+    let isPressed: Bool
+
+    @StateObject private var hover = Hover()
+    @Environment(\.isEnabled) private var isEnabled
+
+    /// Selecting it again has no effect, so do not suggest that.
+    private var highlight: Double {
+        guard isEnabled, !style.isSelected else { return 0 }
+        return isPressed ? 0.2 : hover.isActive ? 0.12 : 0
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
+
+        label
+            .foregroundStyle(style.isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .background(.primary.opacity(highlight), in: shape)
+            .background(background, in: shape)
+            .contentShape(.rect)
+            .opacity(isEnabled ? 1 : 0.5)
+            .onHover { hover.isActive = $0 }
+    }
+
+    private var background: AnyShapeStyle {
+        if style.isSelected {
+            AnyShapeStyle(.tint)
+        } else if style.isFilled {
+            AnyShapeStyle(.quaternary)
+        } else {
+            AnyShapeStyle(.clear)
+        }
+    }
+}
+
+/// Whether the mouse is over a view. `State` would require Xcode, see the README.
+private final class Hover: ObservableObject {
+    @Published var isActive = false
 }
 
 struct MenuDivider: View {
