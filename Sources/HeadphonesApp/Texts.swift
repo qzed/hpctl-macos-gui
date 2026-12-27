@@ -49,6 +49,8 @@ extension ErrorInfo {
 extension DeviceStatus {
     var title: String { name ?? "Headphones" }
 
+    var symbol: String { battery.contains { $0.part == .left || $0.part == .right } ? "earbuds" : "headphones" }
+
     /// For how long the headphones can still be used, i.e. until the first
     /// battery is empty.
     var remaining: String? {
@@ -63,6 +65,9 @@ extension DeviceStatus {
 
 extension BatteryLevel {
     var isCharging: Bool { charging == .charging || charging == .chargingWirelessly }
+
+    /// Same limit as macOS has for its own battery.
+    var isLow: Bool { !isCharging && percent.map { $0 <= 20 } ?? false }
 
     var label: String {
         switch part {

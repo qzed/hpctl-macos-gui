@@ -20,6 +20,22 @@ struct TextTests {
         #expect(DeviceStatus(name: nil, state: .ready, battery: [level]).remaining == nil)
     }
 
+    @Test func symbol() {
+        let status = { DeviceStatus(name: nil, state: .ready, battery: $0) }
+        let level = { BatteryLevel(part: $0, percent: 50, charging: nil, remaining: nil) }
+        #expect(status([level(.left), level(.right)]).symbol == "earbuds")
+        #expect(status([level(.device)]).symbol == "headphones")
+        #expect(status([]).symbol == "headphones")
+    }
+
+    @Test func lowBattery() {
+        let isLow = { BatteryLevel(part: .device, percent: $0, charging: $1, remaining: nil).isLow }
+        #expect(isLow(20, .notCharging))
+        #expect(!isLow(21, .notCharging))
+        #expect(!isLow(20, .charging))
+        #expect(!isLow(nil, nil))
+    }
+
     /// The reason for a failed attempt is also shown while trying again.
     @Test func error() {
         let error = ErrorInfo(kind: .notAccepted, message: "")

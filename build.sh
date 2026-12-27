@@ -20,6 +20,11 @@ export MACOSX_DEPLOYMENT_TARGET=14.0
 library=target/release/libheadphones_ffi.a
 app=build/Headphones.app
 
+# Swift marks the app as built with the SDK of the deployment target, for which
+# macOS uses the design of that version. Set the actual SDK to get the current one.
+swift_flags=(-Xlinker -platform_version -Xlinker macos
+    -Xlinker $MACOSX_DEPLOYMENT_TARGET -Xlinker $(xcrun --sdk macosx --show-sdk-version))
+
 cargo=(cargo --locked)
 if [[ -n ${PBPCTRL:-} ]]; then
     # This also changes the lock file, so keep the original one.
@@ -49,11 +54,11 @@ done
 
 if [[ $command == test ]]; then
     $cargo test --workspace
-    swift test
+    swift test $swift_flags
     exit
 fi
 
-swift build --configuration release
+swift build --configuration release $swift_flags
 
 rm -rf $app
 mkdir -p $app/Contents/MacOS

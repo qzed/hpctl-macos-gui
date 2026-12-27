@@ -10,39 +10,48 @@ struct MenuView: View {
     private var others: [DeviceModel] { model.devices.filter { !$0.status.state.isConnected } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if let message = model.bluetooth.message {
-                MessageView(message: message)
-                if model.bluetooth == .notPermitted {
-                    Button("Open System Settings") { openBluetoothSettings() }
-                }
-            } else {
-                if connected.isEmpty {
-                    MessageView(message: Message(title: "No headphones connected"))
-                }
-                ForEach(connected) { DeviceView(device: $0) }
-            }
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 10) {
-                if model.bluetooth == .on {
-                    ForEach(others) { device in
-                        HStack {
-                            Text(device.status.title)
-                            Spacer()
-                            Text("Not connected").foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                if let message = model.bluetooth.message {
+                    VStack(alignment: .leading, spacing: 10) {
+                        MessageView(message: message)
+                        if model.bluetooth == .notPermitted {
+                            Button("Open System Settings…") { openBluetoothSettings() }
                         }
                     }
+                } else if connected.isEmpty {
+                    MessageView(message: Message(title: "No headphones connected"))
+                } else {
+                    VStack(alignment: .leading, spacing: 18) {
+                        ForEach(connected) { DeviceView(device: $0) }
+                    }
                 }
-
-                // Has to be called right from here: disconnecting needs the main
-                // queue, which is blocked if this is called from a task.
-                Button("Quit") { NSApplication.shared.terminate(nil) }
-                    .buttonStyle(.plain)
             }
+            .padding(MenuMetrics.inset)
+
+            if model.bluetooth == .on, !others.isEmpty {
+                MenuDivider()
+                Text("Not Connected")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, MenuMetrics.inset)
+                    .padding(.vertical, 4)
+                ForEach(others) { device in
+                    HStack(spacing: 10) {
+                        DeviceIcon(status: device.status)
+                        Text(device.status.title)
+                    }
+                    .padding(.horizontal, MenuMetrics.inset)
+                    .padding(.vertical, 4)
+                }
+            }
+
+            MenuDivider()
+            // Has to be called right from here: disconnecting needs the main
+            // queue, which is blocked if this is called from a task.
+            MenuItem(title: "Quit Headphones") { NSApplication.shared.terminate(nil) }
         }
-        .padding(16)
+        .padding(.vertical, MenuMetrics.margin)
         .frame(width: 320)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             // The menu has been opened.
@@ -62,15 +71,23 @@ struct DeviceView: View {
 
     private var status: DeviceStatus { device.status }
 
+    private var details: String? {
+        switch status.state {
+        case .connecting: "Connecting…"
+        case .ready: status.remaining
+        case .disconnected, .failed: nil
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(status.title).font(.headline)
-                Spacer()
-                if case .connecting = status.state {
-                    Text("Connecting…").font(.subheadline).foregroundStyle(.secondary)
-                } else if status.state == .ready, let remaining = status.remaining {
-                    Text(remaining).font(.subheadline).foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                DeviceIcon(status: status)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(status.title).fontWeight(.semibold)
+                    if let details {
+                        Text(details).font(.subheadline).foregroundStyle(.secondary)
+                    }
                 }
             }
 
@@ -104,7 +121,10 @@ struct BatteryView: View {
                     }
                     .font(.subheadline)
 
-                    LevelBar(level: Double(level.percent ?? 0) / 100)
+                    Gauge(value: Double(level.percent ?? 0), in: 0...100) {}
+                        .gaugeStyle(.accessoryLinearCapacity)
+                        .labelsHidden()
+                        .tint(level.isLow ? .red : .green)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(level.label)
@@ -119,18 +139,19 @@ struct BatteryView: View {
     }
 }
 
-struct LevelBar: View {
-    /// From 0 to 1.
-    let level: Double
+/// Symbol of the headphones, highlighted if these can be used.
+struct DeviceIcon: View {
+    let status: DeviceStatus
+
+    private var isReady: Bool { status.state == .ready }
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Capsule().fill(.quaternary)
-                Capsule().fill(.green).frame(width: geometry.size.width * level)
-            }
-        }
-        .frame(height: 5)
+        Image(systemName: status.symbol)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(isReady ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+            .frame(width: 28, height: 28)
+            .background(isReady ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .circle)
+            .accessibilityHidden(true)
     }
 }
 
