@@ -8,7 +8,7 @@ It is based on the Rust crates of [pbpctrl][pbpctrl], which also provide a comma
 ## Building
 
 This requires macOS 14, the Command Line Tools of Xcode (`xcode-select --install`), [Rust][rust], and the Protobuf compiler (`brew install protobuf`).
-Xcode itself is not needed.
+Xcode itself is not needed, but the Command Line Tools do not include the macros of SwiftUI, e.g. `@State`, so these cannot be used.
 
 ```sh
 $ ./build.sh                    # build build/Headphones.app

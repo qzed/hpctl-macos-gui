@@ -49,9 +49,10 @@ struct MenuView: View {
             MenuDivider()
             // Has to be called right from here: disconnecting needs the main
             // queue, which is blocked if this is called from a task.
-            MenuItem(title: "Quit Headphones") { NSApplication.shared.terminate(nil) }
+            Button("Quit Headphones") { NSApplication.shared.terminate(nil) }
+                .buttonStyle(MenuItemStyle())
         }
-        .padding(.vertical, MenuMetrics.margin)
+        .padding(.bottom, MenuMetrics.margin)
         .frame(width: MenuMetrics.width)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             // The menu has been opened.
