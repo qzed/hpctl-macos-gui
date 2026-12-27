@@ -1,0 +1,3 @@
+[bindings.swift]
+module_name = "HeadphonesCore"
+ffi_module_name = "HeadphonesFFI"

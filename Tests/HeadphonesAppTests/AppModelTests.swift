@@ -1,0 +1,83 @@
+import HeadphonesCore
+import Testing
+
+@testable import HeadphonesApp
+
+func buds(_ state: ConnectionState, left: UInt8? = 80) -> DeviceStatus {
+    DeviceStatus(name: "Buds", state: state, battery: [
+        BatteryLevel(part: .left, percent: left, charging: nil, remaining: 6 * 3600 + 30 * 60),
+        BatteryLevel(part: .right, percent: 75, charging: .notCharging, remaining: 7 * 3600),
+        BatteryLevel(part: .case, percent: 40, charging: .charging, remaining: nil),
+    ])
+}
+
+@MainActor
+struct AppModelTests {
+    /// Wait until the condition is met, but not forever.
+    func wait(until condition: () -> Bool) async throws {
+        for _ in 0..<1000 where !condition() {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        try #require(condition())
+    }
+
+    @Test func updates() async throws {
+        let manager = FakeManager()
+        let model = AppModel(manager: manager)
+        model.start()
+
+        let (first, second) = (FakeDevice("1", buds(.ready)), FakeDevice("2", buds(.disconnected)))
+        manager.devices.source.send([first, second])
+        try await wait { model.devices.count == 2 && model.bluetooth == .on }
+
+        first.updates.source.send(buds(.ready, left: 60))
+        try await wait { model.devices[0].status.battery[0].percent == 60 }
+
+        // Only the ones that are connected are read again.
+        model.refresh()
+        try await wait { first.refreshed == 1 }
+        #expect(second.refreshed == 0)
+
+        // Known ones keep their state, and ones that are gone are not watched
+        // any more.
+        let known = model.devices[1]
+        manager.devices.source.send([FakeDevice("2", buds(.disconnected))])
+        try await wait { model.devices.count == 1 }
+        #expect(model.devices[0] === known)
+        try await wait { first.updates.isClosed }
+        #expect(!second.updates.isClosed)
+
+        await model.stop()
+        #expect(manager.stopped == 1)
+        try await wait { second.updates.isClosed }
+    }
+
+    /// The manager stops if Bluetooth is not allowed.
+    @Test func notPermitted() async throws {
+        let manager = FakeManager()
+        let model = AppModel(manager: manager)
+        model.start()
+
+        try await wait { model.bluetooth == .on }
+        model.refresh()
+        #expect(manager.started == 1)
+
+        manager.bluetooth.source.send(.notPermitted)
+        try await wait { model.bluetooth == .notPermitted }
+        model.refresh()
+        #expect(manager.started == 2)
+    }
+
+    /// Uses the actual library, without accessing Bluetooth.
+    @Test func library() async throws {
+        let manager = HeadphonesManager()
+        let updates = manager.bluetoothUpdates()
+        #expect(await updates.next() == .unknown)
+
+        // Ends if the task is cancelled while waiting.
+        let task = Task { await updates.forEach { _ in } }
+        try await Task.sleep(for: .milliseconds(20))
+        task.cancel()
+        await task.value
+    }
+}

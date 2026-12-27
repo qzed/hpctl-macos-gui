@@ -1,0 +1,100 @@
+import HeadphonesCore
+import Observation
+
+/// State of the app, kept up to date by the manager.
+@MainActor
+@Observable
+final class AppModel {
+    private(set) var bluetooth = BluetoothState.unknown
+
+    /// All headphones that have been found, including those not connected.
+    private(set) var devices: [DeviceModel] = []
+
+    private let manager: HeadphonesManager
+    private var tasks: [Task<Void, Never>] = []
+
+    init(manager: HeadphonesManager) {
+        self.manager = manager
+    }
+
+    /// Start looking for headphones. Asks for permission the first time.
+    func start() {
+        manager.start()
+        guard tasks.isEmpty else { return }
+
+        let (bluetooth, devices) = (manager.bluetoothUpdates(), manager.deviceUpdates())
+        tasks = [
+            Task { [weak self] in await bluetooth.forEach { self?.bluetooth = $0 } },
+            Task { [weak self] in await devices.forEach { self?.update($0) } },
+        ]
+    }
+
+    /// Disconnect from all headphones.
+    func stop() async {
+        await manager.stop()
+        tasks.forEach { $0.cancel() }
+        tasks = []
+        update([])
+    }
+
+    /// Bring everything up to date that is not reported by itself.
+    func refresh() {
+        if bluetooth == .notPermitted {
+            manager.start()
+        }
+        for device in devices where device.status.state == .ready {
+            device.refresh()
+        }
+    }
+
+    private func update(_ found: [HeadphonesDevice]) {
+        let known = Dictionary(uniqueKeysWithValues: devices.map { ($0.id, $0) })
+        let current = found.map { known[$0.address()] ?? DeviceModel($0) }
+
+        let ids = Set(current.map(\.id))
+        for device in devices where !ids.contains(device.id) {
+            device.close()
+        }
+        devices = current
+    }
+}
+
+/// State of headphones, kept up to date by the manager.
+@MainActor
+@Observable
+final class DeviceModel: Identifiable {
+    /// Bluetooth address.
+    nonisolated let id: String
+
+    private(set) var status: DeviceStatus
+
+    private let device: HeadphonesDevice
+    private var task: Task<Void, Never>?
+
+    init(_ device: HeadphonesDevice) {
+        self.device = device
+        id = device.address()
+        status = device.status()
+
+        let updates = device.statusUpdates()
+        task = Task { [weak self] in
+            await updates.forEach { status in
+                // There are also updates for values that are not shown.
+                if let self, self.status != status { self.status = status }
+            }
+        }
+    }
+
+    /// Stop keeping this up to date.
+    func close() {
+        task?.cancel()
+    }
+
+    func refresh() {
+        Task { await device.refresh() }
+    }
+
+    func retry() {
+        device.retry()
+    }
+}

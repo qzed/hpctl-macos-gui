@@ -1,0 +1,54 @@
+import AppKit
+import Foundation
+import HeadphonesCore
+import SwiftUI
+import Testing
+
+@testable import HeadphonesApp
+
+@MainActor
+struct MenuViewTests {
+    /// Shows the menu in all states. Set SNAPSHOTS to a folder to save images of
+    /// these, to look at them without any headphones.
+    @Test func menu() async throws {
+        let error = { ErrorInfo(kind: $0, message: "") }
+        let headset = DeviceStatus(name: "Headset", state: .ready, battery: [
+            BatteryLevel(part: .device, percent: 80, charging: nil, remaining: 36 * 3600)
+        ])
+
+        try await show("ready", [buds(.ready), headset, buds(.disconnected)])
+        try await show("one-bud", [buds(.ready, left: nil)])
+        try await show("connecting", [buds(.connecting(error: nil))])
+        try await show("in-use", [buds(.failed(error: error(.notAccepted)))])
+        try await show("trying-again", [buds(.connecting(error: error(.noResponse)))])
+        try await show("none", [buds(.disconnected)])
+        try await show("off", [buds(.disconnected)], bluetooth: .off)
+        try await show("not-permitted", [], bluetooth: .notPermitted)
+    }
+
+    private func show(_ name: String, _ devices: [DeviceStatus], bluetooth: BluetoothState = .on) async throws {
+        let manager = FakeManager()
+        let model = AppModel(manager: manager)
+        model.start()
+        manager.bluetooth.source.send(bluetooth)
+        manager.devices.source.send(devices.enumerated().map { FakeDevice("\($0)", $1) })
+
+        for _ in 0..<1000 where model.devices.count != devices.count || model.bluetooth != bluetooth {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+
+        let view = NSHostingView(rootView: MenuView(model: model).background(Color(nsColor: .windowBackgroundColor)))
+        view.appearance = NSAppearance(named: .aqua)
+        view.frame.size = view.fittingSize
+        view.layoutSubtreeIfNeeded()
+        #expect(view.frame.width == 320 && view.frame.height > 60)
+
+        if let folder = ProcessInfo.processInfo.environment["SNAPSHOTS"] {
+            let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: image)
+            let data = try #require(image.representation(using: .png, properties: [:]))
+            try data.write(to: URL(filePath: folder).appending(path: "\(name).png"))
+        }
+        await model.stop()
+    }
+}

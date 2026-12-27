@@ -1,0 +1,10 @@
+[package]
+name = "bindgen"
+version = "0.1.0"
+edition = "2024"
+license = "MIT/Apache-2.0"
+description = "Generates the Swift bindings of the ffi crate"
+publish = false
+
+[dependencies]
+uniffi = { workspace = true, features = ["cli"] }

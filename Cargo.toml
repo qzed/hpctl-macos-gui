@@ -1,0 +1,10 @@
+[workspace]
+resolver = "3"
+members = ["bindgen", "ffi"]
+
+[workspace.dependencies]
+# Has to be the same version for both the library and the generator.
+uniffi = "0.33.0"
+
+[profile.release]
+lto = "thin"

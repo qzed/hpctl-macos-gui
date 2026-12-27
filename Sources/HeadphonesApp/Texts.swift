@@ -1,0 +1,75 @@
+import Foundation
+import HeadphonesCore
+
+/// A message shown instead of something that is not available.
+struct Message: Equatable {
+    var title: String
+    var details: String?
+}
+
+extension BluetoothState {
+    /// Why no headphones can be shown. Nothing if Bluetooth can be used.
+    var message: Message? {
+        switch self {
+        case .on: nil
+        case .unknown: Message(title: "Waiting for Bluetooth…")
+        case .off: Message(title: "Bluetooth is turned off")
+        case .notPermitted:
+            Message(title: "Bluetooth is not allowed", details: "Allow Headphones to use Bluetooth in System Settings.")
+        case .unavailable: Message(title: "Bluetooth is not available")
+        }
+    }
+}
+
+extension ConnectionState {
+    var isConnected: Bool { self != .disconnected }
+
+    /// Why connecting has failed the last time, also while trying again.
+    var error: ErrorInfo? {
+        switch self {
+        case .connecting(let error): error
+        case .failed(let error): error
+        case .disconnected, .ready: nil
+        }
+    }
+}
+
+extension ErrorInfo {
+    var message: Message {
+        switch kind {
+        case .notAccepted:
+            // The system does not tell the reason, so this is not certain.
+            Message(title: "May be in use by another app", details: "Close the other app to use the headphones here.")
+        case .noResponse: Message(title: "Not responding")
+        case .other: Message(title: "Could not connect")
+        }
+    }
+}
+
+extension DeviceStatus {
+    var title: String { name ?? "Headphones" }
+
+    /// For how long the headphones can still be used, i.e. until the first
+    /// battery is empty.
+    var remaining: String? {
+        guard let remaining = battery.filter({ $0.part != .case }).compactMap(\.remaining).min() else { return nil }
+
+        let minutes = Int(remaining / 60)
+        return minutes < 60 ? "\(minutes) min left"
+            : minutes % 60 == 0 ? "\(minutes / 60) h left"
+            : "\(minutes / 60) h \(minutes % 60) min left"
+    }
+}
+
+extension BatteryLevel {
+    var isCharging: Bool { charging == .charging || charging == .chargingWirelessly }
+
+    var label: String {
+        switch part {
+        case .device: "Battery"
+        case .left: "Left"
+        case .right: "Right"
+        case .case: "Case"
+        }
+    }
+}
