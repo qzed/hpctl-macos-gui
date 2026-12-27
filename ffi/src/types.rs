@@ -126,16 +126,172 @@ pub struct DeviceStatus {
 
     /// Last known battery levels. Empty if not known.
     pub battery: Vec<BatteryLevel>,
+
+    /// Settings and states with their last known values, in the order to show
+    /// them. Empty if not known.
+    pub properties: Vec<Property>,
 }
 
 impl From<&headphones::Status> for DeviceStatus {
     fn from(status: &headphones::Status) -> Self {
-        let battery = status.snapshot.as_ref().and_then(|snapshot| snapshot.battery());
+        let snapshot = status.snapshot.as_ref();
+        let battery = snapshot.and_then(|snapshot| snapshot.battery());
 
         Self {
             name: status.name.clone(),
             state: ConnectionState::from(&status.state),
             battery: battery.iter().flat_map(|battery| &battery.levels).map(BatteryLevel::from).collect(),
+            properties: snapshot.iter()
+                .flat_map(|snapshot| snapshot.properties())
+                .filter_map(|(info, status)| Property::new(info, status))
+                .collect(),
+        }
+    }
+}
+
+
+/// A setting or state of the headphones, see [`headphones::PropertyInfo`] and
+/// [`headphones::PropertyStatus`].
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Property {
+    /// Stable ID. Properties of different vendors with the same ID have the same
+    /// meaning, see [`headphones::known::property`].
+    pub id: String,
+
+    /// Short name, e.g. `Wind noise reduction`.
+    pub label: String,
+
+    /// Description, e.g. for tooltips.
+    pub description: Option<String>,
+
+    /// What this belongs to, see [`headphones::known::group`].
+    pub group: Option<String>,
+
+    /// Whether this is one of the few things to show right away.
+    pub is_main: bool,
+
+    /// Whether this can be changed. Otherwise, it is only reported by the
+    /// headphones.
+    pub is_setting: bool,
+
+    pub kind: PropertyKind,
+
+    /// The value to show: the one it is being changed to, or otherwise the last
+    /// known one, if there is any.
+    pub value: Option<PropertyValue>,
+
+    /// Why the setting cannot be changed right now, if so.
+    pub blocked: Option<String>,
+
+    /// Whether this is of any use right now. Should be hidden otherwise.
+    pub is_relevant: bool,
+}
+
+impl Property {
+    /// Returns nothing if this has a type that the app does not support yet.
+    fn new(info: &headphones::PropertyInfo, status: &headphones::PropertyStatus) -> Option<Self> {
+        Some(Self {
+            id: info.id.to_string(),
+            label: info.info.label.clone(),
+            description: info.info.description.clone(),
+            group: info.info.group.as_ref().map(ToString::to_string),
+            is_main: info.info.prominence == headphones::Prominence::Main,
+            is_setting: info.is_setting(),
+            kind: PropertyKind::new(&info.kind)?,
+            value: status.shown().and_then(PropertyValue::new),
+            blocked: status.blocked.clone(),
+            is_relevant: status.relevant,
+        })
+    }
+}
+
+/// Type of a property, see [`headphones::ValueKind`].
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum PropertyKind {
+    /// On or off.
+    Switch,
+
+    /// One of the given choices.
+    Choice { choices: Vec<Choice> },
+
+    /// A whole number, in the given range if there is any.
+    Int { min: Option<i64>, max: Option<i64> },
+}
+
+impl PropertyKind {
+    fn new(kind: &headphones::ValueKind) -> Option<Self> {
+        use headphones::ValueKind as Kind;
+
+        match kind {
+            Kind::Switch => Some(Self::Switch),
+            Kind::Choice(choices) => Some(Self::Choice { choices: choices.iter().map(Choice::from).collect() }),
+            Kind::Int { min, max, .. } => Some(Self::Int { min: *min, max: *max }),
+            _ => None,
+        }
+    }
+}
+
+/// See [`headphones::value::Choice`].
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Choice {
+    /// Used as value.
+    pub number: u32,
+
+    /// Stable name, see [`headphones::known::choice`].
+    pub name: String,
+
+    /// Name to show, e.g. `Transparency`.
+    pub label: String,
+
+    /// Description, e.g. for tooltips.
+    pub description: Option<String>,
+
+    /// Whether this is only reported by the headphones and cannot be selected.
+    pub is_read_only: bool,
+}
+
+impl From<&headphones::value::Choice> for Choice {
+    fn from(choice: &headphones::value::Choice) -> Self {
+        Self {
+            number: choice.number,
+            name: choice.name.to_string(),
+            label: choice.label.clone(),
+            description: choice.description.clone(),
+            is_read_only: choice.read_only,
+        }
+    }
+}
+
+/// Value of a property, matching its [`PropertyKind`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum PropertyValue {
+    Switch { is_on: bool },
+
+    /// Number of a choice. Headphones may report ones that are not offered.
+    Choice { number: u32 },
+
+    Int { value: i64 },
+}
+
+impl PropertyValue {
+    fn new(value: &headphones::Value) -> Option<Self> {
+        use headphones::Value;
+
+        match *value {
+            Value::Bool(is_on) => Some(Self::Switch { is_on }),
+            Value::Choice(number) => Some(Self::Choice { number }),
+            Value::Int(value) => Some(Self::Int { value }),
+            _ => None,
+        }
+    }
+}
+
+impl From<PropertyValue> for headphones::Value {
+    fn from(value: PropertyValue) -> Self {
+        match value {
+            PropertyValue::Switch { is_on } => Self::Bool(is_on),
+            PropertyValue::Choice { number } => Self::Choice(number),
+            PropertyValue::Int { value } => Self::Int(value),
         }
     }
 }
@@ -166,6 +322,12 @@ pub enum ErrorKind {
     /// The headphones do not respond.
     NoResponse,
 
+    /// The headphones refuse this, e.g. as they are not worn.
+    Rejected,
+
+    /// Replaced by a newer change, so there is nothing to tell the user.
+    Cancelled,
+
     Other,
 }
 
@@ -174,6 +336,8 @@ impl From<headphones::ErrorKind> for ErrorKind {
         match kind {
             headphones::ErrorKind::NotAccepted => Self::NotAccepted,
             headphones::ErrorKind::NoResponse => Self::NoResponse,
+            headphones::ErrorKind::Rejected => Self::Rejected,
+            headphones::ErrorKind::Cancelled => Self::Cancelled,
             _ => Self::Other,
         }
     }
@@ -196,5 +360,45 @@ mod test {
 
         let state = headphones::ConnectionState::Failed { error };
         assert_eq!(ConnectionState::from(&state), ConnectionState::Failed { error: info });
+    }
+
+    #[test]
+    fn test_property() {
+        use headphones::{known, Access, Info, Prominence, PropertyInfo, PropertyStatus, Value, ValueKind};
+
+        let info = |kind| PropertyInfo::new(
+            known::property::ANC_MODE,
+            Info::new("Mode").group(known::group::NOISE_CONTROL).prominence(Prominence::Main),
+            kind,
+            Access::SETTING,
+        );
+
+        let status = PropertyStatus {
+            value: Some(Value::Int(1)),
+            pending: Some(Value::Int(2)),
+            blocked: Some("Needs both earbuds.".into()),
+            previewable: false,
+            relevant: true,
+        };
+
+        let property = Property::new(&info(ValueKind::Int { min: Some(0), max: Some(5), unit: None }), &status).unwrap();
+        assert_eq!((property.id.as_str(), property.group.as_deref()), ("anc-mode", Some("noise-control")));
+        assert!(property.is_main && property.is_setting && property.is_relevant);
+        assert_eq!(property.kind, PropertyKind::Int { min: Some(0), max: Some(5) });
+        assert_eq!(property.value, Some(PropertyValue::Int { value: 2 }));
+        assert_eq!(property.blocked.as_deref(), Some("Needs both earbuds."));
+
+        // Not supported yet.
+        assert_eq!(Property::new(&info(ValueKind::Text { min_bytes: 0, max_bytes: None }), &status), None);
+    }
+
+    #[test]
+    fn test_value() {
+        use headphones::Value;
+
+        for value in [Value::Bool(true), Value::Choice(3), Value::Int(-1)] {
+            assert_eq!(Value::from(PropertyValue::new(&value).unwrap()), value);
+        }
+        assert_eq!(PropertyValue::new(&Value::Text("".into())), None);
     }
 }

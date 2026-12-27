@@ -1,6 +1,42 @@
 import Foundation
 import HeadphonesCore
 
+@testable import HeadphonesApp
+
+extension DeviceStatus {
+    init(name: String?, state: ConnectionState, battery: [BatteryLevel]) {
+        self.init(name: name, state: state, battery: battery, properties: [])
+    }
+}
+
+/// Settings like the ones of earbuds, in the given mode.
+func noiseControl(_ mode: String, blocked: String? = nil, adaptive: Bool = false) -> [Property] {
+    let choice = { (number: UInt32, name: String, label: String, isReadOnly: Bool) in
+        Choice(number: number, name: name, label: label, description: nil, isReadOnly: isReadOnly)
+    }
+    var modes = [
+        choice(1, "anc", "Noise cancelling", false), choice(0, "off", "Off", false),
+        choice(2, "transparency", "Transparency", false), choice(9, "inactive", "Inactive", true),
+    ]
+    if adaptive { modes.insert(choice(3, "adaptive", "Adaptive", false), at: 1) }
+
+    let levels = [choice(100, "auto", "Auto", false)] + (0...5).map { choice($0, "\($0)", "\($0)", false) }
+    let property = { (id: String, label: String, kind: PropertyKind, value: PropertyValue, isRelevant: Bool) in
+        Property(
+            id: id, label: label, description: nil, group: "noise-control", isMain: true,
+            isSetting: id != "adaptive-anc-level", kind: kind, value: value,
+            blocked: id == "anc-mode" ? blocked : nil, isRelevant: isRelevant)
+    }
+    let number = modes.first { $0.name == mode }!.number
+    return [
+        property("anc-mode", "Noise control", .choice(choices: modes), .choice(number: number), true),
+        property("anc-level", "Noise cancelling level", .choice(choices: levels), .choice(number: 100), mode == "anc"),
+        property("transparency-level", "Transparency level", .int(min: 0, max: 5), .int(value: 3), mode == "transparency"),
+        property("wind-noise-reduction", "Wind noise reduction", .switch, .switch(isOn: true), mode == "anc"),
+        property("adaptive-anc-level", "Adaptive noise cancelling level", .int(min: 0, max: nil), .int(value: 3), mode == "anc"),
+    ]
+}
+
 /// Provides values set by a test, in place of the ones from Rust.
 final class Source<Value: Sendable>: @unchecked Sendable {
     private let stream: AsyncStream<Value>
@@ -55,15 +91,31 @@ final class FakeStatusUpdates: StatusUpdates, @unchecked Sendable {
     }
 }
 
+final class FakeChange: SettingChange, @unchecked Sendable {
+    private let source: Source<ErrorInfo?>
+
+    init(_ error: ErrorInfo?) {
+        source = Source(error)
+        super.init(noHandle: NoHandle())
+    }
+
+    required init(unsafeFromHandle handle: UInt64) { fatalError() }
+
+    override func error() async -> ErrorInfo? { await source.next() ?? nil }
+}
+
 final class FakeDevice: HeadphonesDevice, @unchecked Sendable {
     let updates: FakeStatusUpdates
     private let fakeAddress: String
-    private let initial: DeviceStatus
+    private var current: DeviceStatus
     private(set) var refreshed = 0
+
+    /// Why changing settings fails, if so.
+    var error: ErrorInfo?
 
     init(_ address: String, _ status: DeviceStatus) {
         fakeAddress = address
-        initial = status
+        current = status
         updates = FakeStatusUpdates(status)
         super.init(noHandle: NoHandle())
     }
@@ -71,9 +123,29 @@ final class FakeDevice: HeadphonesDevice, @unchecked Sendable {
     required init(unsafeFromHandle handle: UInt64) { fatalError() }
 
     override func address() -> String { fakeAddress }
-    override func status() -> DeviceStatus { initial }
+    override func status() -> DeviceStatus { current }
     override func statusUpdates() -> StatusUpdates { updates }
     override func refresh() async { refreshed += 1 }
+
+    override func set(id: String, value: PropertyValue) -> SettingChange {
+        let previous = current
+        let index = current.properties.firstIndex { $0.id == id }!
+        current.properties[index].value = value
+
+        // Other settings apply to the new mode.
+        if id == "anc-mode", let option = current.properties[index].options.first(where: { $0.value == value }) {
+            let relevant = noiseControl(option.name!, adaptive: true).filter(\.isRelevant).map(\.id)
+            for index in current.properties.indices {
+                current.properties[index].isRelevant = relevant.contains(current.properties[index].id)
+            }
+        }
+
+        if error != nil {
+            current = previous
+        }
+        updates.source.send(current)
+        return FakeChange(error)
+    }
 }
 
 final class FakeManager: HeadphonesManager, @unchecked Sendable {

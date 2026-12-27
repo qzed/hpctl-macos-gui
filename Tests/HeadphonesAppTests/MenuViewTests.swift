@@ -17,6 +17,12 @@ struct MenuViewTests {
         ])
 
         try await show("ready", [buds(.ready), headset, buds(.disconnected)])
+        try await show("anc", [buds(.ready, properties: noiseControl("anc"))])
+        try await show("transparency", [buds(.ready, properties: noiseControl("transparency"))])
+        try await show("adaptive", [buds(.ready, properties: noiseControl("adaptive", adaptive: true))])
+        let blocked = noiseControl("anc", blocked: "Needs both earbuds.")
+        try await show("blocked", [buds(.ready, left: nil, properties: blocked)])
+        try await show("reconnecting", [buds(.connecting(error: nil), properties: noiseControl("anc"))])
         try await show("one-bud", [buds(.ready, left: nil)])
         try await show("connecting", [buds(.connecting(error: nil))])
         try await show("in-use", [buds(.failed(error: error(.notAccepted)))])
@@ -41,9 +47,9 @@ struct MenuViewTests {
         view.appearance = NSAppearance(named: .aqua)
         view.frame.size = view.fittingSize
         view.layoutSubtreeIfNeeded()
-        #expect(view.frame.width == 320 && view.frame.height > 60)
+        #expect(view.frame.width == MenuMetrics.width && view.frame.height > 60)
 
-        if let folder = ProcessInfo.processInfo.environment["SNAPSHOTS"] {
+        if let folder = ProcessInfo.processInfo.environment["SNAPSHOTS"], !folder.isEmpty {
             let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
             view.cacheDisplay(in: view.bounds, to: image)
             let data = try #require(image.representation(using: .png, properties: [:]))

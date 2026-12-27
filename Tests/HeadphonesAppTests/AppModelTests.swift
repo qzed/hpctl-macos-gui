@@ -3,12 +3,12 @@ import Testing
 
 @testable import HeadphonesApp
 
-func buds(_ state: ConnectionState, left: UInt8? = 80) -> DeviceStatus {
+func buds(_ state: ConnectionState, left: UInt8? = 80, properties: [Property] = []) -> DeviceStatus {
     DeviceStatus(name: "Buds", state: state, battery: [
         BatteryLevel(part: .left, percent: left, charging: nil, remaining: 6 * 3600 + 30 * 60),
         BatteryLevel(part: .right, percent: 75, charging: .notCharging, remaining: 7 * 3600),
         BatteryLevel(part: .case, percent: 40, charging: .charging, remaining: nil),
-    ])
+    ], properties: properties)
 }
 
 @MainActor
@@ -50,6 +50,32 @@ struct AppModelTests {
         await model.stop()
         #expect(manager.stopped == 1)
         try await wait { second.updates.isClosed }
+    }
+
+    @Test func changeSetting() async throws {
+        let fake = FakeDevice("1", buds(.ready, properties: noiseControl("off")))
+        let device = DeviceModel(fake)
+        let mode = { device.status.properties[0] }
+
+        // Shown right away, and after the update.
+        device.set(mode(), to: .choice(number: 1))
+        #expect(mode().value == .choice(number: 1))
+
+        // Shows the previous value if it fails.
+        fake.error = ErrorInfo(kind: .rejected, message: "")
+        device.set(mode(), to: .choice(number: 2))
+        #expect(mode().value == .choice(number: 1))
+        try await wait { device.failure != nil }
+        #expect(device.failure?.title == "Could not change “Noise control”")
+
+        // There is a newer change, which removes the message.
+        fake.error = ErrorInfo(kind: .cancelled, message: "")
+        device.set(mode(), to: .choice(number: 2))
+        #expect(device.failure == nil)
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(device.failure == nil)
+
+        device.close()
     }
 
     /// The manager stops if Bluetooth is not allowed.

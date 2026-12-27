@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use headphones::CancellationToken;
+use tokio::runtime::Handle;
 use tokio::sync::{watch, Mutex};
 
 use crate::types::{BluetoothState, DeviceStatus};
@@ -35,16 +36,23 @@ impl<T> Updates<T> {
     }
 }
 
-/// Define an object providing updates, as these cannot be generic.
+/// Define an object providing updates, as these cannot be generic. It can have
+/// additional fields, for use when converting the values.
 macro_rules! updates {
-    ($(#[$attr:meta])* $name:ident: $value:ty => $output:ty, $convert:expr) => {
+    (
+        $(#[$attr:meta])*
+        $name:ident $({ $($field:ident: $field_ty:ty),* })?: $value:ty => $output:ty, $convert:expr
+    ) => {
         $(#[$attr])*
         #[derive(uniffi::Object)]
-        pub struct $name(Updates<$value>);
+        pub struct $name {
+            updates: Updates<$value>,
+            $($($field: $field_ty,)*)?
+        }
 
         impl $name {
-            pub(crate) fn new(receiver: watch::Receiver<$value>) -> Arc<Self> {
-                Arc::new(Self(Updates::new(receiver)))
+            pub(crate) fn new(receiver: watch::Receiver<$value>, $($($field: $field_ty,)*)?) -> Arc<Self> {
+                Arc::new(Self { updates: Updates::new(receiver), $($($field,)*)? })
             }
         }
 
@@ -54,12 +62,13 @@ macro_rules! updates {
             /// latest one once it has changed. Returns nothing once this has
             /// been closed, or if there will not be any more changes.
             pub async fn next(&self) -> Option<$output> {
-                self.0.next($convert).await
+                let Self { updates, $($($field,)*)? } = self;
+                updates.next($convert).await
             }
 
             /// Stop waiting for changes, also if that is being done right now.
             pub fn close(&self) {
-                self.0.closed.cancel();
+                self.updates.closed.cancel();
             }
         }
     };
@@ -72,8 +81,8 @@ updates! {
 
 updates! {
     /// See [`HeadphonesManager::device_updates`](crate::HeadphonesManager::device_updates).
-    DeviceUpdates: Vec<headphones::ManagedDevice> => Vec<Arc<HeadphonesDevice>>,
-    |devices| devices.iter().cloned().map(|device| Arc::new(HeadphonesDevice(device))).collect()
+    DeviceUpdates { runtime: Handle }: Vec<headphones::ManagedDevice> => Vec<Arc<HeadphonesDevice>>,
+    |devices| devices.iter().map(|device| HeadphonesDevice::new(device.clone(), runtime.clone())).collect()
 }
 
 updates! {

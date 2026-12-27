@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Dimensions of the menus of macOS.
 enum MenuMetrics {
+    static let width: CGFloat = 340
     /// Between the border of the menu and highlighted items, so that their
     /// titles are aligned with the content.
     static let margin: CGFloat = 4

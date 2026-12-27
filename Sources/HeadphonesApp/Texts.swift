@@ -41,8 +41,18 @@ extension ErrorInfo {
             // The system does not tell the reason, so this is not certain.
             Message(title: "May be in use by another app", details: "Close the other app to use the headphones here.")
         case .noResponse: Message(title: "Not responding")
-        case .other: Message(title: "Could not connect")
+        case .rejected, .cancelled, .other: Message(title: "Could not connect")
         }
+    }
+
+    /// Why a setting could not be changed.
+    func message(changing property: Property) -> Message {
+        let details: String? = switch kind {
+        case .rejected: "The headphones refused this. Some settings can only be changed while wearing them."
+        case .noResponse: "The headphones are not responding."
+        case .notAccepted, .cancelled, .other: nil
+        }
+        return Message(title: "Could not change “\(property.label)”", details: details)
     }
 }
 

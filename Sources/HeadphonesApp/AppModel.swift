@@ -68,6 +68,9 @@ final class DeviceModel: Identifiable {
 
     private(set) var status: DeviceStatus
 
+    /// Why the last change of a setting has failed, if so.
+    private(set) var failure: Message?
+
     private let device: HeadphonesDevice
     private var task: Task<Void, Never>?
 
@@ -91,7 +94,22 @@ final class DeviceModel: Identifiable {
     }
 
     func refresh() {
+        failure = nil
         Task { await device.refresh() }
+    }
+
+    /// Change a setting. The new value is shown right away, and the previous one
+    /// again if this fails.
+    func set(_ property: Property, to value: PropertyValue) {
+        failure = nil
+
+        let change = device.set(id: property.id, value: value)
+        status = device.status()
+
+        Task {
+            guard let error = await change.error(), error.kind != .cancelled else { return }
+            failure = error.message(changing: property)
+        }
     }
 
     func retry() {

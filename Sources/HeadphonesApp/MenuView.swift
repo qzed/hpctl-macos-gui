@@ -52,7 +52,7 @@ struct MenuView: View {
             MenuItem(title: "Quit Headphones") { NSApplication.shared.terminate(nil) }
         }
         .padding(.vertical, MenuMetrics.margin)
-        .frame(width: 320)
+        .frame(width: MenuMetrics.width)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             // The menu has been opened.
             model.refresh()
@@ -65,7 +65,8 @@ struct MenuView: View {
     }
 }
 
-/// Name and battery levels of connected headphones, or why there are none.
+/// Battery levels and main settings of connected headphones, or why these are not
+/// available.
 struct DeviceView: View {
     let device: DeviceModel
 
@@ -80,7 +81,7 @@ struct DeviceView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 DeviceIcon(status: status)
                 VStack(alignment: .leading, spacing: 1) {
@@ -96,9 +97,19 @@ struct DeviceView: View {
                 if case .failed = status.state {
                     Button("Try Again") { device.retry() }
                 }
-            } else if !status.battery.isEmpty {
-                // Only the last known levels until connected.
-                BatteryView(levels: status.battery).opacity(status.state == .ready ? 1 : 0.5)
+            } else {
+                // Only the last known values until connected.
+                Group {
+                    if !status.battery.isEmpty {
+                        BatteryView(levels: status.battery)
+                    }
+                    PropertyGroupView(device: device, group: KnownGroup.noiseControl)
+                }
+                .opacity(status.state == .ready ? 1 : 0.5)
+            }
+
+            if let failure = device.failure {
+                MessageView(message: failure)
             }
         }
     }
@@ -124,7 +135,7 @@ struct BatteryView: View {
                     Gauge(value: Double(level.percent ?? 0), in: 0...100) {}
                         .gaugeStyle(.accessoryLinearCapacity)
                         .labelsHidden()
-                        .tint(level.isLow ? .red : .green)
+                        .tint(level.percent == nil ? .clear : level.isLow ? .red : .green)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(level.label)

@@ -14,12 +14,14 @@ mod updates;
 use std::sync::{Arc, Mutex};
 
 use headphones::rfcomm;
-use headphones::{CancellationToken, Registry};
-use tokio::runtime::Runtime;
+use headphones::{CancellationToken, PropertyId, Registry};
+use tokio::runtime::{Handle, Runtime};
 use tokio::task::JoinHandle;
 use tracing_subscriber::EnvFilter;
 
-pub use types::{BluetoothState, ConnectionState, DeviceStatus, ErrorInfo, ErrorKind};
+pub use types::{
+    BluetoothState, Choice, ConnectionState, DeviceStatus, ErrorInfo, ErrorKind, Property, PropertyKind, PropertyValue,
+};
 pub use updates::{BluetoothUpdates, DeviceUpdates, StatusUpdates};
 
 uniffi::setup_scaffolding!();
@@ -113,7 +115,7 @@ impl HeadphonesManager {
 
     /// The supported headphones that have been found.
     pub fn device_updates(&self) -> Arc<DeviceUpdates> {
-        DeviceUpdates::new(self.manager.watch_devices())
+        DeviceUpdates::new(self.manager.watch_devices(), self.runtime().handle().clone())
     }
 }
 
@@ -152,38 +154,89 @@ impl Drop for HeadphonesManager {
 /// Headphones found by the manager, see [`headphones::ManagedDevice`]. There may
 /// be several objects for the same ones, use the address to compare them.
 #[derive(uniffi::Object)]
-pub struct HeadphonesDevice(headphones::ManagedDevice);
+pub struct HeadphonesDevice {
+    device: headphones::ManagedDevice,
+
+    /// The one of the manager.
+    runtime: Handle,
+}
+
+impl HeadphonesDevice {
+    fn new(device: headphones::ManagedDevice, runtime: Handle) -> Arc<Self> {
+        Arc::new(Self { device, runtime })
+    }
+}
 
 #[uniffi::export]
 impl HeadphonesDevice {
     /// Bluetooth address, which identifies the headphones.
     pub fn address(&self) -> String {
-        self.0.address().to_string()
+        self.device.address().to_string()
     }
 
     /// The current status.
     pub fn status(&self) -> DeviceStatus {
-        DeviceStatus::from(&self.0.status())
+        DeviceStatus::from(&self.device.status())
     }
 
     /// The status whenever anything about the headphones has changed.
     pub fn status_updates(&self) -> Arc<StatusUpdates> {
-        StatusUpdates::new(self.0.watch())
+        StatusUpdates::new(self.device.watch())
     }
 
     /// Try to connect right away if the last attempt has failed, instead of
     /// waiting for a while.
     pub fn retry(&self) {
-        self.0.retry();
+        self.device.retry();
     }
 
     /// Read all values again, as headphones do not report all changes. Only
     /// needed when the values are shown to the user. If the headphones cannot be
     /// reached, the status tells about it.
     pub async fn refresh(&self) {
-        if let Err(err) = self.0.refresh().await {
-            tracing::debug!(address=%self.0.address(), "failed to refresh: {err}");
+        if let Err(err) = self.device.refresh().await {
+            tracing::debug!(address=%self.device.address(), "failed to refresh: {err}");
         }
+    }
+
+    /// Change a setting. This starts right away, so that the status contains the
+    /// new value once this returns, and the previous one again if it fails.
+    ///
+    /// Can be called for each step of a control: only the latest value is sent
+    /// once the headphones have applied the current one.
+    pub fn set(&self, id: String, value: PropertyValue) -> Arc<SettingChange> {
+        let change = PropertyId::new(id).map(|id| self.device.set(&id, value.into()));
+
+        // Runs by itself, as it would be discarded if nobody waits for the
+        // result otherwise.
+        let task = self.runtime.spawn(async {
+            match change {
+                Ok(change) => change.await,
+                Err(_) => Err(headphones::Error::Unsupported),
+            }
+        });
+
+        Arc::new(SettingChange(tokio::sync::Mutex::new(Some(task))))
+    }
+}
+
+
+/// A setting being changed. Can be dropped if the result is not of interest.
+#[derive(uniffi::Object)]
+pub struct SettingChange(tokio::sync::Mutex<Option<JoinHandle<Result<(), headphones::Error>>>>);
+
+#[uniffi::export]
+impl SettingChange {
+    /// Wait until the headphones have applied the change. Returns why it has
+    /// failed, if so. Only returns that once.
+    pub async fn error(&self) -> Option<ErrorInfo> {
+        let mut task = self.0.lock().await;
+
+        // Cancelled if the manager has been dropped.
+        let result = task.as_mut()?.await.unwrap_or(Err(headphones::Error::Cancelled));
+        *task = None;
+
+        result.err().map(|err| ErrorInfo::from(&err))
     }
 }
 
