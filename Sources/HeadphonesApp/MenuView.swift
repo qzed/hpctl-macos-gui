@@ -23,6 +23,9 @@ struct MenuView: View {
             // The menu has been opened.
             model.refresh()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
+            model.menuClosed()
+        }
     }
 
     private var content: some View {

@@ -27,6 +27,17 @@ struct MenuViewTests {
         try await show("eq-preset", [buds(.ready, properties: noiseControl("off") + equalizer("bass"))])
         let eqBlocked = equalizer("custom", blocked: "Needs both earbuds.")
         try await show("eq-blocked", [buds(.ready, left: nil, properties: eqBlocked)])
+        try await show("eq-changed", [buds(.ready, properties: equalizer("custom"))]) { _ in }
+        try await show("eq-profile", [buds(.ready, properties: equalizer("custom"))]) { $0.save(); $0.draft = "Warm"; $0.finishNaming() }
+        try await show("eq-long", [buds(.ready, properties: equalizer("custom"))]) {
+            $0.save()
+            $0.draft = "A profile with a rather long name"
+            $0.finishNaming()
+            $0.finishAdjusting([1, 1, 1, 1, 1])
+        }
+        try await show("eq-naming", [buds(.ready, properties: equalizer("custom"))]) { $0.save() }
+        try await show("eq-asking", [buds(.ready, properties: equalizer("custom"))]) { $0.choose(.new) }
+        try await show("eq-deleted", [buds(.ready, properties: equalizer("custom"))]) { $0.delete() }
         let two = [buds(.ready, properties: noiseControl("anc")), headset]
         try await show("collapsed", two, collapsed: ["0"])
         try await show("both-collapsed", two, collapsed: ["0", "1"])
@@ -42,7 +53,7 @@ struct MenuViewTests {
     /// Not higher than the screen.
     @Test func height() async throws {
         let manager = FakeManager()
-        let model = AppModel(manager: manager)
+        let model = AppModel(manager: manager, profiles: ProfileStore(url: nil), defaults: .temporary())
         model.start()
         let status = buds(.ready, properties: noiseControl("anc") + equalizer("custom"))
         manager.devices.source.send([FakeDevice("1", status), FakeDevice("2", status)])
@@ -65,14 +76,11 @@ struct MenuViewTests {
     }
 
     private func show(
-        _ name: String, _ devices: [DeviceStatus], bluetooth: BluetoothState = .on, collapsed: [String] = []
+        _ name: String, _ devices: [DeviceStatus], bluetooth: BluetoothState = .on, collapsed: [String] = [],
+        prepare: (EqualizerModel) -> Void = { _ in }
     ) async throws {
-        let suite = "HeadphonesAppTests.menu"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-
         let manager = FakeManager()
-        let model = AppModel(manager: manager, defaults: defaults)
+        let model = AppModel(manager: manager, profiles: ProfileStore(url: nil), defaults: .temporary())
         model.start()
         manager.bluetooth.source.send(bluetooth)
         manager.devices.source.send(devices.enumerated().map { FakeDevice("\($0)", $1) })
@@ -84,6 +92,8 @@ struct MenuViewTests {
         for device in model.devices where collapsed.contains(device.id) {
             model.toggleCollapsed(device)
         }
+
+        model.devices.first.map { prepare($0.equalizer) }
 
         let view = NSHostingView(rootView: MenuView(model: model).background(Color(nsColor: .windowBackgroundColor)))
         view.appearance = NSAppearance(named: .aqua)

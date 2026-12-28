@@ -19,11 +19,13 @@ final class AppModel {
     private static let collapsedKey = "collapsedDevices"
 
     private let manager: HeadphonesManager
+    private let profiles: ProfileStore
     private let defaults: UserDefaults
     private var tasks: [Task<Void, Never>] = []
 
-    init(manager: HeadphonesManager, defaults: UserDefaults = .standard) {
+    init(manager: HeadphonesManager, profiles: ProfileStore, defaults: UserDefaults = .standard) {
         self.manager = manager
+        self.profiles = profiles
         self.defaults = defaults
         collapsed = Set(defaults.stringArray(forKey: Self.collapsedKey) ?? [])
     }
@@ -75,9 +77,13 @@ final class AppModel {
         }
     }
 
+    func menuClosed() {
+        devices.forEach { $0.equalizer.menuClosed() }
+    }
+
     private func update(_ found: [HeadphonesDevice]) {
         let known = Dictionary(uniqueKeysWithValues: devices.map { ($0.id, $0) })
-        let current = found.map { known[$0.address()] ?? DeviceModel($0) }
+        let current = found.map { known[$0.address()] ?? DeviceModel($0, profiles: profiles, defaults: defaults) }
 
         let ids = Set(current.map(\.id))
         for device in devices where !ids.contains(device.id) {
@@ -94,7 +100,12 @@ final class DeviceModel: Identifiable {
     /// Bluetooth address.
     nonisolated let id: String
 
-    private(set) var status: DeviceStatus
+    private(set) var status: DeviceStatus {
+        didSet { equalizer.statusChanged() }
+    }
+
+    /// Set right after everything else.
+    private(set) var equalizer: EqualizerModel!
 
     /// Why the last change of a setting has failed, if so.
     private(set) var failure: Message?
@@ -102,10 +113,12 @@ final class DeviceModel: Identifiable {
     private let device: HeadphonesDevice
     private var task: Task<Void, Never>?
 
-    init(_ device: HeadphonesDevice) {
+    init(_ device: HeadphonesDevice, profiles: ProfileStore, defaults: UserDefaults) {
         self.device = device
         id = device.address()
         status = device.status()
+        equalizer = EqualizerModel(self, profiles: profiles, defaults: defaults)
+        equalizer.statusChanged()
 
         let updates = device.statusUpdates()
         task = Task { [weak self] in
@@ -127,8 +140,8 @@ final class DeviceModel: Identifiable {
     }
 
     /// Change a setting. The new value is shown right away, and the previous one
-    /// again if this fails.
-    func set(_ property: Property, to value: PropertyValue) {
+    /// again if this fails, which also calls the given function.
+    func set(_ property: Property, to value: PropertyValue, failed: @escaping @MainActor () -> Void = {}) {
         failure = nil
 
         let change = device.set(id: property.id, value: value)
@@ -137,6 +150,7 @@ final class DeviceModel: Identifiable {
         Task {
             guard let error = await change.error(), error.kind != .cancelled else { return }
             failure = error.message(changing: property)
+            failed()
         }
     }
 

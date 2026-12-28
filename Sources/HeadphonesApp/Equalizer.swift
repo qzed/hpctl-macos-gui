@@ -11,12 +11,21 @@ struct Equalizer: Equatable {
     /// selected, others replace it by the one of the preset.
     let isCurveUsed: Bool
 
-    /// What can be selected as preset. Includes the current value, even if it
-    /// cannot be selected.
+    /// The presets that can be selected, without the one for the custom curve.
     let presets: [PropertyOption]
 
-    /// The selected preset.
+    /// The selected preset. That of the custom curve while it is being changed,
+    /// which is selected by that.
     let selected: PropertyValue?
+
+    /// The preset for the custom curve, if it can be selected.
+    let custom: PropertyValue?
+
+    /// Whether one of the presets is selected.
+    var isPresetSelected: Bool { presets.contains { $0.value == selected } }
+
+    /// Name of the selected preset, e.g. also if it is not offered.
+    var presetLabel: String? { preset?.choices.first { .choice(number: $0.number) == selected }?.label }
 
     init?(_ status: DeviceStatus) {
         let properties = status.shownProperties(in: KnownGroup.equalizer)
@@ -35,10 +44,9 @@ struct Equalizer: Equatable {
 
         self.preset = preset
         self.selected = selected
+        self.custom = custom.flatMap { $0.isReadOnly ? nil : .choice(number: $0.number) }
         isCurveUsed = custom.map { $0.isReadOnly || selected == .choice(number: $0.number) } ?? true
-        presets = preset.map { preset in
-            preset.choices.filter { !$0.isReadOnly || selected == .choice(number: $0.number) }.map(PropertyOption.init)
-        } ?? []
+        presets = preset?.options.filter { $0.name != KnownChoice.custom } ?? []
     }
 
     /// Why it cannot be changed right now, if so.

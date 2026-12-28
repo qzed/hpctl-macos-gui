@@ -9,6 +9,18 @@ extension DeviceStatus {
     }
 }
 
+/// Kept in memory only.
+final class TemporaryDefaults: UserDefaults, @unchecked Sendable {
+    private var values: [String: Any] = [:]
+
+    override func object(forKey name: String) -> Any? { values[name] }
+    override func set(_ value: Any?, forKey name: String) { values[name] = value }
+}
+
+extension UserDefaults {
+    static func temporary() -> UserDefaults { TemporaryDefaults() }
+}
+
 /// Settings like the ones of earbuds, in the given mode.
 func noiseControl(_ mode: String, blocked: String? = nil, adaptive: Bool = false) -> [Property] {
     let choice = { (number: UInt32, name: String, label: String, isReadOnly: Bool) in
@@ -173,6 +185,13 @@ final class FakeDevice: HeadphonesDevice, @unchecked Sendable {
         if id == "custom-eq", let preset = current.properties.firstIndex(where: { $0.id == "eq-preset" }) {
             let custom = current.properties[preset].choices.first { $0.name == "custom" }!
             current.properties[preset].value = .choice(number: custom.number)
+        }
+
+        // Replaces the gains if there is only a single set of these.
+        if id == "eq-preset", current.properties[index].choices.contains(where: { $0.name == "custom" && $0.isReadOnly }),
+            let curve = current.properties.firstIndex(where: { $0.id == "custom-eq" })
+        {
+            current.properties[curve].value = .gains(gains: [0, 0, 0, 0, 0])
         }
 
         if error != nil {

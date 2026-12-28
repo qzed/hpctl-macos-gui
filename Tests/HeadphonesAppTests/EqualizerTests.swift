@@ -14,7 +14,7 @@ struct EqualizerTests {
     @Test func stored() throws {
         let bass = try make(equalizer("bass"))
         #expect(!bass.isCurveUsed && bass.selected == .choice(number: 1))
-        #expect(bass.presets.map(\.label) == ["Off", "Bass", "Neutral", "Custom"])
+        #expect(bass.presets.map(\.label) == ["Off", "Bass", "Neutral"])
         #expect(try make(equalizer("custom")).isCurveUsed)
 
         // Selected while the curve is being changed.
@@ -29,9 +29,9 @@ struct EqualizerTests {
         let flat = try make(equalizer("flat", isStored: false))
         #expect(flat.isCurveUsed && flat.presets.map(\.label) == ["Flat"])
 
-        // Shown while it is the current one.
+        // Cannot be selected.
         let custom = try make(equalizer("custom", isStored: false))
-        #expect(custom.isCurveUsed && custom.presets.map(\.label) == ["Flat", "Custom"])
+        #expect(custom.isCurveUsed && custom.presets.map(\.label) == ["Flat"] && custom.custom == nil)
     }
 
     @Test func missing() throws {

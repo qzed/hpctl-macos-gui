@@ -24,7 +24,7 @@ struct AppModelTests {
 
     @Test func updates() async throws {
         let manager = FakeManager()
-        let model = AppModel(manager: manager)
+        let model = AppModel(manager: manager, profiles: ProfileStore(url: nil), defaults: .temporary())
         model.start()
 
         let (first, second) = (FakeDevice("1", buds(.ready)), FakeDevice("2", buds(.disconnected)))
@@ -55,7 +55,7 @@ struct AppModelTests {
 
     @Test func changeSetting() async throws {
         let fake = FakeDevice("1", buds(.ready, properties: noiseControl("off")))
-        let device = DeviceModel(fake)
+        let device = DeviceModel(fake, profiles: ProfileStore(url: nil), defaults: .temporary())
         let mode = { device.status.properties[0] }
 
         // Shown right away, and after the update.
@@ -85,7 +85,7 @@ struct AppModelTests {
 
         func drag(_ properties: [Property]) -> FakeDevice {
             let fake = FakeDevice("1", buds(.ready, properties: properties))
-            let device = DeviceModel(fake)
+            let device = DeviceModel(fake, profiles: ProfileStore(url: nil), defaults: .temporary())
             let curve = device.status.properties[1]
             values.forEach { device.adjust(curve, to: $0) }
             device.finishAdjusting(curve, to: values[1])
@@ -106,12 +106,9 @@ struct AppModelTests {
     }
 
     @Test func collapse() async throws {
-        let name = "HeadphonesAppTests.collapse"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
-
+        let defaults = UserDefaults.temporary()
         let manager = FakeManager()
-        let model = AppModel(manager: manager, defaults: defaults)
+        let model = AppModel(manager: manager, profiles: ProfileStore(url: nil), defaults: defaults)
         model.start()
         let (first, second) = (FakeDevice("1", buds(.ready)), FakeDevice("2", buds(.ready)))
         manager.devices.source.send([first, second])
@@ -128,7 +125,7 @@ struct AppModelTests {
         // Still known after starting again.
         second.updates.source.send(buds(.ready))
         try await wait { model.isCollapsible }
-        let other = AppModel(manager: FakeManager(), defaults: defaults)
+        let other = AppModel(manager: FakeManager(), profiles: ProfileStore(url: nil), defaults: defaults)
         #expect(other.collapsed == ["1"])
 
         model.toggleCollapsed(model.devices[0])
@@ -139,7 +136,7 @@ struct AppModelTests {
     /// The manager stops if Bluetooth is not allowed.
     @Test func notPermitted() async throws {
         let manager = FakeManager()
-        let model = AppModel(manager: manager)
+        let model = AppModel(manager: manager, profiles: ProfileStore(url: nil), defaults: .temporary())
         model.start()
 
         try await wait { model.bluetooth == .on }

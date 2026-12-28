@@ -28,6 +28,8 @@ $ RUST_LOG=headphones=debug build/Headphones.app/Contents/MacOS/HeadphonesApp
 Always quit the app via its menu, Ctrl-C, or `kill`, but not `kill -9`.
 macOS may otherwise block the connection to the headphones for all apps until they disconnect.
 
+Your own EQ profiles are stored in `~/Library/Application Support/Headphones/equalizer.json`.
+
 ## Development
 
 - `ffi`: Swift bindings for the `headphones` crate, using [UniFFI][uniffi].
