@@ -42,7 +42,7 @@ struct PropertyView: View {
             HStack {
                 Text(property.label)
                 Spacer()
-                Text(property.valueLabel).foregroundStyle(.secondary).monospacedDigit()
+                Text(property.valueLabel ?? "–").foregroundStyle(.secondary).monospacedDigit()
             }
         } else if property.id == KnownProperty.ancMode {
             ModePicker(options: property.options, value: value)
@@ -97,29 +97,45 @@ struct OptionPicker: View {
     let options: [PropertyOption]
     @Binding var value: PropertyValue?
 
-    private var fits: Bool { options.count <= 7 && options.map(\.label.count).reduce(0, +) <= 24 }
-
     var body: some View {
-        if fits {
+        if SegmentedOptions.fits(options) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(label).accessibilityHidden(true)
-                segments.accessibilityRepresentation { picker.pickerStyle(.segmented).labelsHidden() }
+                SegmentedOptions(label: label, options: options, value: $value)
             }
         } else {
-            picker.pickerStyle(.menu)
+            Picker(selection: $value) {
+                ForEach(options) { Text($0.label).tag(Optional($0.value)) }
+            } label: {
+                Text(label).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .pickerStyle(.menu)
         }
     }
+}
 
-    /// Like a segmented picker, which does not use all of the width, and does not
-    /// react to the mouse.
-    private var segments: some View {
+/// Like a segmented picker, which does not use all of the width, and does not
+/// react to the mouse.
+struct SegmentedOptions: View {
+    let label: String
+    let options: [PropertyOption]
+    @Binding var value: PropertyValue?
+
+    /// Whether there is enough space for all of them.
+    static func fits(_ options: [PropertyOption]) -> Bool {
+        options.count <= 7 && options.map(\.label.count).reduce(0, +) <= 24
+    }
+
+    var body: some View {
         HStack(spacing: 2) {
             ForEach(options) { option in
                 Button { value = option.value } label: {
                     Text(option.label)
                         .monospacedDigit()
-                        .frame(maxWidth: .infinity)
+                        .fixedSize()
+                        .padding(.horizontal, 9)
                         .padding(.vertical, 3)
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(OptionStyle(isSelected: option.value == value, cornerRadius: 6))
                 .help(option.description ?? "")
@@ -127,15 +143,12 @@ struct OptionPicker: View {
         }
         .padding(2)
         .background(.quaternary, in: .rect(cornerRadius: 8, style: .continuous))
-    }
-
-    private var picker: some View {
-        Picker(selection: $value) {
-            ForEach(options) { option in
-                Text(option.label).tag(Optional(option.value))
+        .accessibilityRepresentation {
+            Picker(label, selection: $value) {
+                ForEach(options) { Text($0.label).tag(Optional($0.value)) }
             }
-        } label: {
-            Text(label).frame(maxWidth: .infinity, alignment: .leading)
+            .pickerStyle(.segmented)
+            .labelsHidden()
         }
     }
 }

@@ -5,11 +5,19 @@ enum KnownProperty {
     static let ancMode = "anc-mode"
     static let eqPreset = "eq-preset"
     static let customEq = "custom-eq"
+    static let name = "name"
 }
 
 enum KnownGroup {
     static let noiseControl = "noise-control"
     static let equalizer = "equalizer"
+    static let voicePrompts = "voice-prompts"
+    static let sound = "sound"
+    static let touchControls = "touch-controls"
+    static let wearing = "wearing"
+    static let calls = "calls"
+    static let hearing = "hearing"
+    static let `case` = "case"
 }
 
 enum KnownChoice {
@@ -57,7 +65,7 @@ extension Property {
         guard isSetting else { return [] }
 
         switch kind {
-        case .switch, .gains:
+        case .switch, .float, .flags, .text, .gains:
             return []
         case .choice(let choices):
             return choices.filter { !$0.isReadOnly }.map(PropertyOption.init)
@@ -66,22 +74,11 @@ extension Property {
             return (min...max).map { PropertyOption(value: .int(value: $0), label: "\($0)") }
         }
     }
-
-    /// The current value as text.
-    var valueLabel: String {
-        switch value {
-        case .switch(let isOn): isOn ? "On" : "Off"
-        case .int(let value): "\(value)"
-        case .choice(let number): choices.first { $0.number == number }?.label ?? "Unknown"
-        case .gains(let gains): gains.map(EqualizerCurve.label).joined(separator: ", ")
-        case nil: "–"
-        }
-    }
 }
 
 extension DeviceStatus {
     /// What to show in the menu for a group.
     func shownProperties(in group: String) -> [Property] {
-        properties.filter { $0.group == group && $0.isMain && $0.isRelevant && $0.value != nil }
+        properties.filter { $0.group == group && $0.prominence == .main && $0.isRelevant && $0.value != nil }
     }
 }

@@ -9,7 +9,7 @@ func buds(_ state: ConnectionState, left: UInt8? = 80, properties: [Property] = 
         BatteryLevel(part: .left, percent: left, charging: nil, remaining: 6 * 3600 + 30 * 60),
         BatteryLevel(part: .right, percent: 75, charging: .notCharging, remaining: 7 * 3600),
         BatteryLevel(part: .case, percent: 40, charging: .charging, remaining: nil),
-    ], properties: properties)
+    ], properties: properties, groups: settingGroups)
 }
 
 @MainActor
@@ -77,6 +77,23 @@ struct AppModelTests {
         #expect(device.failure == nil)
 
         device.close()
+    }
+
+    /// Stay in the settings window if they disconnect, e.g. when changing LDAC.
+    @Test func configurable() async throws {
+        let manager = FakeManager()
+        let model = AppModel(manager: manager, profiles: ProfileStore(url: nil), defaults: .temporary())
+        model.start()
+
+        let known = FakeDevice("1", buds(.ready, properties: settings()))
+        manager.devices.source.send([known, FakeDevice("2", buds(.disconnected))])
+        try await wait { model.devices.count == 2 }
+        #expect(model.configurable.map(\.id) == ["1"])
+
+        known.updates.source.send(buds(.disconnected, properties: settings()))
+        try await wait { model.connected.isEmpty }
+        #expect(model.configurable.map(\.id) == ["1"])
+        await model.stop()
     }
 
     /// Previews if possible, and otherwise changes the setting for each step.

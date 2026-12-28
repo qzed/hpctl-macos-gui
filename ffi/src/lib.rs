@@ -20,7 +20,8 @@ use tokio::task::JoinHandle;
 use tracing_subscriber::EnvFilter;
 
 pub use types::{
-    BluetoothState, Choice, ConnectionState, DeviceStatus, ErrorInfo, ErrorKind, Property, PropertyKind, PropertyValue,
+    BluetoothState, Choice, ConnectionState, Detail, DeviceStatus, ErrorInfo, ErrorKind, Group, Property, PropertyKind,
+    PropertyValue,
 };
 pub use updates::{BluetoothUpdates, DeviceUpdates, StatusUpdates};
 
@@ -196,6 +197,21 @@ impl HeadphonesDevice {
     pub async fn refresh(&self) {
         if let Err(err) = self.device.refresh().await {
             tracing::debug!(address=%self.device.address(), "failed to refresh: {err}");
+        }
+    }
+
+    /// Read information that does not change, e.g. serial numbers. Empty if the
+    /// headphones cannot be reached.
+    pub async fn details(&self) -> Vec<Detail> {
+        let description = self.device.status().snapshot.map(|snapshot| snapshot.description().clone());
+
+        match (description, self.device.details().await) {
+            (Some(description), Ok(record)) => Detail::from_record(&description.details, &record),
+            (_, Err(err)) => {
+                tracing::debug!(address=%self.device.address(), "failed to read details: {err}");
+                Vec::new()
+            },
+            (None, _) => Vec::new(),
         }
     }
 

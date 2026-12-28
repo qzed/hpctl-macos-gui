@@ -11,6 +11,10 @@ struct HeadphonesApp: App {
             MenuView(model: delegate.model)
         }
         .menuBarExtraStyle(.window)
+
+        Settings {
+            SettingsView(model: delegate.model)
+        }
     }
 }
 

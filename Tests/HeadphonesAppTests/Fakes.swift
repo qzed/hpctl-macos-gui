@@ -5,7 +5,7 @@ import HeadphonesCore
 
 extension DeviceStatus {
     init(name: String?, state: ConnectionState, battery: [BatteryLevel]) {
-        self.init(name: name, state: state, battery: battery, properties: [])
+        self.init(name: name, state: state, battery: battery, properties: [], groups: [])
     }
 }
 
@@ -21,6 +21,71 @@ extension UserDefaults {
     static func temporary() -> UserDefaults { TemporaryDefaults() }
 }
 
+func makeProperty(
+    _ id: String, _ label: String, _ group: String, _ kind: PropertyKind, _ value: PropertyValue?,
+    heading: String? = nil, part: Part? = nil, prominence: Prominence = .normal, isSetting: Bool = true, valueLabel: String? = nil,
+    hasPreview: Bool = false, isPreviewable: Bool = false, blocked: String? = nil,
+    interruption: Interruption? = nil, isRelevant: Bool = true
+) -> Property {
+    // The bindings do this for all types.
+    let valueLabel = valueLabel ?? { if case .int(let value) = value { "\(value)" } else { nil } }()
+
+    return Property(
+        id: id, label: label, description: nil, group: group, heading: heading, part: part, prominence: prominence,
+        isSetting: isSetting, kind: kind, value: value, valueLabel: valueLabel, isPending: false,
+        hasPreview: hasPreview, isPreviewable: isPreviewable, blocked: blocked, interruption: interruption,
+        isRelevant: isRelevant)
+}
+
+func makeChoices(_ labels: [String]) -> PropertyKind {
+    .choice(choices: labels.enumerated().map {
+        Choice(number: UInt32($0), name: $1.lowercased(), label: $1, description: nil, isReadOnly: false)
+    })
+}
+
+let settingGroups = [
+    ("noise-control", "Noise control"), ("equalizer", "Equalizer"), ("sound", "Sound"),
+    ("touch-controls", "Touch controls"), ("wearing", "Wear detection"), ("calls", "Calls"),
+    ("hearing", "Volume exposure"), ("voice-prompts", "Voice prompts"), ("device", "Earbuds"),
+].map { Group(id: $0.0, label: $0.1) }
+
+/// Everything that is shown in the settings window, a mix of different models.
+func settings(blocked: String? = nil) -> [Property] {
+    let actions = makeChoices(["Nothing", "Play or pause", "Next track", "Previous track"])
+    let off = PropertyValue.switch(isOn: false), on = PropertyValue.switch(isOn: true)
+    let touch = { (id: String, label: String, part: Part, value: UInt32) in
+        makeProperty(id, label, "touch-controls", actions, .choice(number: value), part: part, blocked: blocked)
+    }
+    let modes = [Choice](["Noise cancelling", "Off", "Transparency"].enumerated().map {
+        Choice(number: UInt32($0), name: $1, label: $1, description: nil, isReadOnly: false)
+    })
+    return [
+        makeProperty("low-latency", "Low latency mode", "sound", .switch, off),
+        makeProperty("ldac", "LDAC", "sound", .switch, on, interruption: .reconnect),
+        makeProperty("balance", "Balance", "sound", .int(min: -100, max: 100), .int(value: 10)),
+        touch("tap-left", "Tap", .left, 1), touch("double-left", "Double tap", .left, 3),
+        touch("tap-right", "Tap", .right, 1), touch("double-right", "Double tap", .right, 2),
+        makeProperty("voice-assistant", "Voice assistant", "touch-controls", .switch, on),
+        makeProperty("loop", "Noise control modes to switch between", "touch-controls", .flags(choices: modes, min: 2), .flags(numbers: [0, 2])),
+        makeProperty("play-pause", "Auto play/pause", "wearing", .switch, on),
+        makeProperty("sidetone", "Sidetone", "calls", makeChoices(["Off", "1", "2", "3", "4", "5"]), .choice(number: 2)),
+        makeProperty("exposure", "Last 24 hours", "hearing", .float(min: 0, max: nil, step: nil), .float(value: 34), prominence: .main, isSetting: false, valueLabel: "34%"),
+        makeProperty("voice-prompts", "Voice prompts", "voice-prompts", .switch, on),
+        makeProperty("language", "Language", "voice-prompts", makeChoices(["English", "German"]), .choice(number: 0), interruption: .restart),
+        makeProperty("play-status", "Playback", "device", makeChoices(["Playing"]), .choice(number: 0), prominence: .detail, isSetting: false),
+        makeProperty("auto-off", "Auto power-off", "device", makeChoices(["15 minutes", "30 minutes", "1 hour", "2 hours", "Never"]), .choice(number: 1)),
+        makeProperty("name", "Name", "device", .text(minBytes: 1, maxBytes: 30), .text(text: "AMIRON 300"), blocked: blocked, interruption: .reconnect),
+        makeProperty("setup", "Setup mode", "device", .switch, off, prominence: .internal),
+        makeProperty("irrelevant", "Irrelevant", "device", .switch, off, isRelevant: false),
+        makeProperty("unknown", "Unknown", "device", .switch, nil),
+    ] + [
+        ("Power", ["Power off", "Power on", "Low battery"]), ("Noise control", ["Noise cancelling on", "Transparency"]),
+        ("Volume", ["Maximum volume", "Minimum volume"]),
+    ].flatMap { heading, labels in
+        labels.map { makeProperty("prompt-\($0)", $0, "voice-prompts", .switch, on, heading: heading, prominence: .detail) }
+    }
+}
+
 /// Settings like the ones of earbuds, in the given mode.
 func noiseControl(_ mode: String, blocked: String? = nil, adaptive: Bool = false) -> [Property] {
     let choice = { (number: UInt32, name: String, label: String, isReadOnly: Bool) in
@@ -34,10 +99,9 @@ func noiseControl(_ mode: String, blocked: String? = nil, adaptive: Bool = false
 
     let levels = [choice(100, "auto", "Auto", false)] + (0...5).map { choice($0, "\($0)", "\($0)", false) }
     let property = { (id: String, label: String, kind: PropertyKind, value: PropertyValue, isRelevant: Bool) in
-        Property(
-            id: id, label: label, description: nil, group: "noise-control", isMain: true,
-            isSetting: id != "adaptive-anc-level", kind: kind, value: value,
-            isPending: false, hasPreview: false, isPreviewable: false, blocked: id == "anc-mode" ? blocked : nil, isRelevant: isRelevant)
+        makeProperty(
+            id, label, "noise-control", kind, value, prominence: .main, isSetting: id != "adaptive-anc-level",
+            blocked: id == "anc-mode" ? blocked : nil, isRelevant: isRelevant)
     }
     let number = modes.first { $0.name == mode }!.number
     return [
@@ -62,10 +126,9 @@ func equalizer(
             isReadOnly: name == "custom" && !isStored)
     }
     let property = { (id: String, label: String, kind: PropertyKind, value: PropertyValue, hasPreview: Bool) in
-        Property(
-            id: id, label: label, description: nil, group: "equalizer", isMain: true, isSetting: true, kind: kind,
-            value: value, isPending: false, hasPreview: hasPreview, isPreviewable: hasPreview && preset == "custom",
-            blocked: blocked, isRelevant: true)
+        makeProperty(
+            id, label, "equalizer", kind, value, prominence: .main, hasPreview: hasPreview,
+            isPreviewable: hasPreview && preset == "custom", blocked: blocked)
     }
     let bands = ["150 Hz", "250 Hz", "1 kHz", "4 kHz", "8 kHz"]
     let number = UInt32(names.firstIndex(of: preset)!)
@@ -202,6 +265,13 @@ final class FakeDevice: HeadphonesDevice, @unchecked Sendable {
     }
 
     override func preview(id: String, value: PropertyValue) { previews.append(value) }
+
+    override func details() async -> [Detail] {
+        [
+            Detail(id: "firmware", label: "Firmware version", value: "1.2.3"),
+            Detail(id: "color", label: "Color", value: "Black"),
+        ]
+    }
 }
 
 final class FakeManager: HeadphonesManager, @unchecked Sendable {

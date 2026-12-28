@@ -35,6 +35,12 @@ final class AppModel {
 
     var notConnected: [DeviceModel] { devices.filter { !$0.status.state.isConnected } }
 
+    /// Headphones to show in the settings window. They stay there while they are not
+    /// connected, as they disconnect for a moment when changing some settings.
+    var configurable: [DeviceModel] {
+        devices.filter { $0.status.state.isConnected || !$0.status.properties.isEmpty }
+    }
+
     /// Whether headphones can be collapsed, which is of no use for single ones.
     var isCollapsible: Bool { connected.count > 1 }
 
@@ -110,6 +116,12 @@ final class DeviceModel: Identifiable {
     /// Why the last change of a setting has failed, if so.
     private(set) var failure: Message?
 
+    /// Information that does not change, once it has been read.
+    private(set) var details: [Detail] = []
+
+    /// Change that the user has to confirm, as the headphones restart for it.
+    private(set) var unconfirmed: (property: Property, value: PropertyValue)?
+
     private let device: HeadphonesDevice
     private var task: Task<Void, Never>?
 
@@ -151,6 +163,29 @@ final class DeviceModel: Identifiable {
             guard let error = await change.error(), error.kind != .cancelled else { return }
             failure = error.message(changing: property)
             failed()
+        }
+    }
+
+    /// Same as `set`, but asks first if the headphones have to restart.
+    func change(_ property: Property, to value: PropertyValue) {
+        if property.interruption == .restart {
+            unconfirmed = (property, value)
+        } else {
+            set(property, to: value)
+        }
+    }
+
+    func confirm(_ isConfirmed: Bool) {
+        if isConfirmed, let unconfirmed {
+            set(unconfirmed.property, to: unconfirmed.value)
+        }
+        unconfirmed = nil
+    }
+
+    /// Does nothing if these have been read already.
+    func loadDetails() async {
+        if details.isEmpty {
+            details = await device.details()
         }
     }
 

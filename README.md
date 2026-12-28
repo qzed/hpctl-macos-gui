@@ -2,6 +2,7 @@
 
 A menu bar app for macOS to control headphones and earbuds: beyerdynamic AMIRON 300 and AVENTHO 300, and Google Pixel Buds.
 For now, it shows the connected headphones with their battery levels, and controls noise cancelling and the equalizer.
+All other settings are in the settings window.
 
 It is based on the Rust crates of [hpctl][hpctl], which also provides a command line tool.
 

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use headphones::{ChargingState, Part};
+use headphones::{ChargingState, Interruption, Part, Prominence};
 
 
 /// Part of the headphones, e.g. a bud of earbuds.
@@ -20,6 +20,23 @@ pub enum ChargingState {
     NotCharging,
     Charging,
     ChargingWirelessly,
+}
+
+/// How prominently to show something, see [`headphones::Prominence`].
+#[uniffi::remote(Enum)]
+pub enum Prominence {
+    Main,
+    Normal,
+    Detail,
+    Internal,
+}
+
+/// How changing a setting interrupts the connection, see
+/// [`headphones::Interruption`].
+#[uniffi::remote(Enum)]
+pub enum Interruption {
+    Reconnect,
+    Restart,
 }
 
 /// Battery level of a part of the headphones.
@@ -130,6 +147,9 @@ pub struct DeviceStatus {
     /// Settings and states with their last known values, in the order to show
     /// them. Empty if not known.
     pub properties: Vec<Property>,
+
+    /// The groups of the properties and details, in the order to show them.
+    pub groups: Vec<Group>,
 }
 
 impl From<&headphones::Status> for DeviceStatus {
@@ -145,7 +165,54 @@ impl From<&headphones::Status> for DeviceStatus {
                 .flat_map(|snapshot| snapshot.properties())
                 .filter_map(|(info, status)| Property::new(info, status))
                 .collect(),
+            groups: snapshot.iter()
+                .flat_map(|snapshot| &snapshot.description().groups)
+                .map(Group::from)
+                .collect(),
         }
+    }
+}
+
+
+/// Group of properties and details, see [`headphones::GroupInfo`].
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Group {
+    /// See [`headphones::known::group`].
+    pub id: String,
+
+    /// Name to show, e.g. `Voice prompts`.
+    pub label: String,
+}
+
+impl From<&headphones::GroupInfo> for Group {
+    fn from(group: &headphones::GroupInfo) -> Self {
+        Self { id: group.id.to_string(), label: group.label.clone() }
+    }
+}
+
+
+/// Information about the headphones that does not change, e.g. a serial number.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Detail {
+    pub id: String,
+
+    /// Name including the part this is about, e.g. `Serial number (left bud)`.
+    pub label: String,
+    pub value: String,
+}
+
+impl Detail {
+    /// The values of the described fields, without those that are not available.
+    pub(crate) fn from_record(
+        fields: &[headphones::action::FieldInfo],
+        record: &headphones::action::Record,
+    ) -> Vec<Self> {
+        fields.iter()
+            .filter_map(|field| {
+                let value = field.kind.label(record.get(&field.id)?);
+                Some(Self { id: field.id.to_string(), label: field.info.title(), value })
+            })
+            .collect()
     }
 }
 
@@ -167,8 +234,14 @@ pub struct Property {
     /// What this belongs to, see [`headphones::known::group`].
     pub group: Option<String>,
 
-    /// Whether this is one of the few things to show right away.
-    pub is_main: bool,
+    /// Heading within the group, for those with many properties.
+    pub heading: Option<String>,
+
+    /// Part this is about, if there is a separate one with the same label for
+    /// each part, e.g. for the actions of a gesture.
+    pub part: Option<Part>,
+
+    pub prominence: Prominence,
 
     /// Whether this can be changed. Otherwise, it is only reported by the
     /// headphones.
@@ -179,6 +252,9 @@ pub struct Property {
     /// The value to show: the one it is being changed to, or otherwise the last
     /// known one, if there is any.
     pub value: Option<PropertyValue>,
+
+    /// The value as text, e.g. with its unit.
+    pub value_label: Option<String>,
 
     /// Whether this is being changed to that value.
     pub is_pending: bool,
@@ -193,6 +269,9 @@ pub struct Property {
     /// Why the setting cannot be changed right now, if so.
     pub blocked: Option<String>,
 
+    /// Whether changing the setting interrupts the connection.
+    pub interruption: Option<Interruption>,
+
     /// Whether this is of any use right now. Should be hidden otherwise.
     pub is_relevant: bool,
 }
@@ -205,14 +284,18 @@ impl Property {
             label: info.info.label.clone(),
             description: info.info.description.clone(),
             group: info.info.group.as_ref().map(ToString::to_string),
-            is_main: info.info.prominence == headphones::Prominence::Main,
+            heading: info.info.heading.clone(),
+            part: info.info.part,
+            prominence: info.info.prominence,
             is_setting: info.is_setting(),
             kind: PropertyKind::new(&info.kind)?,
             value: status.shown().and_then(PropertyValue::new),
+            value_label: status.shown().map(|value| info.label(value)),
             is_pending: status.pending.is_some(),
             has_preview: info.access.preview,
             is_previewable: status.previewable,
             blocked: status.blocked.clone(),
+            interruption: info.interruption,
             is_relevant: status.relevant,
         })
     }
@@ -230,6 +313,16 @@ pub enum PropertyKind {
     /// A whole number, in the given range if there is any.
     Int { min: Option<i64>, max: Option<i64> },
 
+    /// A number, in the given range if there is any, and in steps from the lowest
+    /// one if there are any.
+    Float { min: Option<f64>, max: Option<f64>, step: Option<f64> },
+
+    /// Any combination of the given choices, with at least `min` of them.
+    Flags { choices: Vec<Choice>, min: u32 },
+
+    /// Text with the given length as UTF-8.
+    Text { min_bytes: u32, max_bytes: Option<u32> },
+
     /// Gains of the bands of an EQ in dB, in the given range, and in steps from
     /// the lowest one if there are any.
     Gains {
@@ -246,9 +339,15 @@ impl PropertyKind {
         use headphones::ValueKind as Kind;
 
         match kind {
-            Kind::Switch => Some(Self::Switch),
+            // Only differ in how the value is called.
+            Kind::Switch | Kind::Bool => Some(Self::Switch),
             Kind::Choice(choices) => Some(Self::Choice { choices: choices.iter().map(Choice::from).collect() }),
             Kind::Int { min, max, .. } => Some(Self::Int { min: *min, max: *max }),
+            Kind::Float { min, max, step, .. } => Some(Self::Float { min: *min, max: *max, step: *step }),
+            Kind::Flags { choices, min } => {
+                Some(Self::Flags { choices: choices.iter().map(Choice::from).collect(), min: *min })
+            },
+            Kind::Text { min_bytes, max_bytes } => Some(Self::Text { min_bytes: *min_bytes, max_bytes: *max_bytes }),
             Kind::Gains { bands, min, max, step } => Some(Self::Gains {
                 bands: bands.iter().map(|band| band.label.clone()).collect(),
                 min: *min,
@@ -301,6 +400,13 @@ pub enum PropertyValue {
 
     Int { value: i64 },
 
+    Float { value: f64 },
+
+    /// Numbers of the choices that are set.
+    Flags { numbers: Vec<u32> },
+
+    Text { text: String },
+
     Gains { gains: Vec<f32> },
 }
 
@@ -312,6 +418,9 @@ impl PropertyValue {
             Value::Bool(is_on) => Some(Self::Switch { is_on: *is_on }),
             Value::Choice(number) => Some(Self::Choice { number: *number }),
             Value::Int(value) => Some(Self::Int { value: *value }),
+            Value::Float(value) => Some(Self::Float { value: *value }),
+            Value::Flags(numbers) => Some(Self::Flags { numbers: numbers.clone() }),
+            Value::Text(text) => Some(Self::Text { text: text.clone() }),
             Value::Gains(gains) => Some(Self::Gains { gains: gains.clone() }),
             _ => None,
         }
@@ -324,6 +433,9 @@ impl From<PropertyValue> for headphones::Value {
             PropertyValue::Switch { is_on } => Self::Bool(is_on),
             PropertyValue::Choice { number } => Self::Choice(number),
             PropertyValue::Int { value } => Self::Int(value),
+            PropertyValue::Float { value } => Self::Float(value),
+            PropertyValue::Flags { numbers } => Self::Flags(numbers),
+            PropertyValue::Text { text } => Self::Text(text),
             PropertyValue::Gains { gains } => Self::Gains(gains),
         }
     }
@@ -414,9 +526,11 @@ mod test {
             relevant: true,
         };
 
-        let property = Property::new(&info(ValueKind::Int { min: Some(0), max: Some(5), unit: None }), &status).unwrap();
+        let level = info(ValueKind::Int { min: Some(0), max: Some(5), unit: None });
+        let property = Property::new(&level, &status).unwrap();
         assert_eq!((property.id.as_str(), property.group.as_deref()), ("anc-mode", Some("noise-control")));
-        assert!(property.is_main && property.is_setting && property.is_relevant && property.is_pending);
+        assert_eq!((property.prominence, property.value_label.as_deref()), (Prominence::Main, Some("2")));
+        assert!(property.is_setting && property.is_relevant && property.is_pending);
         assert!(!property.has_preview && !property.is_previewable);
         assert_eq!(property.kind, PropertyKind::Int { min: Some(0), max: Some(5) });
         assert_eq!(property.value, Some(PropertyValue::Int { value: 2 }));
@@ -428,16 +542,45 @@ mod test {
         assert_eq!(gains, Some(PropertyKind::Gains { bands, min: -6.0, max: 6.0, step: Some(0.5) }));
 
         // Not supported yet.
-        assert_eq!(Property::new(&info(ValueKind::Text { min_bytes: 0, max_bytes: None }), &status), None);
+        assert_eq!(Property::new(&info(ValueKind::Record(vec![])), &status), None);
+    }
+
+    #[test]
+    fn test_details() {
+        use headphones::action::Record;
+        use headphones::known::detail::{firmware, firmware_info};
+        use headphones::Value;
+
+        // Without the ones that are not available.
+        let fields = [firmware_info(Part::Left), firmware_info(Part::Right)];
+        let record = Record::new().with(firmware(Part::Left), Value::Text("1.2".into()));
+        let details = Detail::from_record(&fields, &record);
+
+        let expected = Detail {
+            id: "firmware-left".into(),
+            label: "Firmware version (left bud)".into(),
+            value: "1.2".into(),
+        };
+        assert_eq!(details, [expected]);
     }
 
     #[test]
     fn test_value() {
         use headphones::Value;
 
-        for value in [Value::Bool(true), Value::Choice(3), Value::Int(-1), Value::Gains(vec![0.5, -1.0])] {
+        let values = [
+            Value::Bool(true),
+            Value::Choice(3),
+            Value::Int(-1),
+            Value::Float(0.5),
+            Value::Flags(vec![1, 2]),
+            Value::Text("a".into()),
+            Value::Gains(vec![0.5, -1.0]),
+        ];
+
+        for value in values {
             assert_eq!(Value::from(PropertyValue::new(&value).unwrap()), value);
         }
-        assert_eq!(PropertyValue::new(&Value::Text("".into())), None);
+        assert_eq!(PropertyValue::new(&Value::Record(Default::default())), None);
     }
 }

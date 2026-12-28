@@ -29,12 +29,4 @@ struct PropertyTests {
         #expect(properties[2].options.map(\.value) == (0...5).map { .int(value: $0) })
         #expect(properties[3].options.isEmpty && properties[4].options.isEmpty)
     }
-
-    @Test func valueLabel() {
-        var properties = noiseControl("inactive")
-        #expect(properties.map(\.valueLabel) == ["Inactive", "Auto", "3", "On", "3"])
-
-        properties[0].value = .choice(number: 50)
-        #expect(properties[0].valueLabel == "Unknown")
-    }
 }
