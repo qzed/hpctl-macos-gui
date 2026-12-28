@@ -26,8 +26,6 @@
 	<string>14.0</string>
 	<key>LSUIElement</key>
 	<true/>
-	<key>NSAccentColorName</key>
-	<string>AccentColor</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Headphones uses Bluetooth to show the battery levels and settings of your headphones.</string>
 </dict>
