@@ -2,20 +2,20 @@ import AppKit
 import HeadphonesCore
 import SwiftUI
 
-/// Content of the settings window, with a tab for each pair of headphones, and one
-/// for the app itself.
+/// Content of the settings window, with a tab for the app itself, and one for each
+/// pair of headphones.
 struct SettingsView: View {
     let model: AppModel
     let loginItem: LoginItem
 
     var body: some View {
         TabView {
+            GeneralSettingsView(loginItem: loginItem, hasHeadphones: !model.configurable.isEmpty)
+                .tabItem { Label("General", systemImage: "gearshape") }
             ForEach(model.configurable) { device in
                 DeviceSettingsView(device: device)
                     .tabItem { Label(device.status.title, systemImage: device.status.symbol) }
             }
-            GeneralSettingsView(loginItem: loginItem, hasHeadphones: !model.configurable.isEmpty)
-                .tabItem { Label("General", systemImage: "gearshape") }
         }
         .frame(width: 540)
         .frame(minHeight: 620, maxHeight: .infinity)
