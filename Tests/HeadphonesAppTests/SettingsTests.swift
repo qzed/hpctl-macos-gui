@@ -80,9 +80,31 @@ struct SettingsTests {
         device.close()
     }
 
+    /// Tabs can only be added while the window is visible, so this has to notice each
+    /// time, also if the window does not become the key one.
+    @Test func windowVisibility() async throws {
+        let state = SettingsWindow()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1, height: 1), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.contentView = NSHostingView(
+            rootView: Color.clear.background(WindowObserver(visibilityChanged: { state.isVisible = $0 }, becameKey: {})))
+        window.orderFrontRegardless()
+        window.contentView?.layoutSubtreeIfNeeded()
+
+        for isVisible in [false, true, false] {
+            if isVisible { window.orderFrontRegardless() } else { window.close() }
+            for _ in 0..<1000 where state.isVisible != isVisible {
+                try await Task.sleep(for: .milliseconds(1))
+            }
+            #expect(state.isVisible == isVisible)
+        }
+    }
+
     /// Set SNAPSHOTS to a folder to save images, see `MenuViewTests`.
     @Test func view() async throws {
-        let (device, _) = connect(settings())
+        Drawings.useSources()
+        let (device, _) = connect(settings(), model: "AMIRON 300")
         let (blocked, _) = connect(settings(blocked: "Needs both earbuds."))
         blocked.change(blocked.status.properties.first { $0.id == "language" }!, to: .choice(number: 1))
 

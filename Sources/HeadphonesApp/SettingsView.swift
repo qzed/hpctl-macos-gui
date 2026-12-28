@@ -8,20 +8,22 @@ struct SettingsView: View {
     let model: AppModel
     let loginItem: LoginItem
 
+    @StateObject private var window = SettingsWindow()
+
     var body: some View {
-        TabView {
+        TabView(selection: $window.tab) {
             GeneralSettingsView(loginItem: loginItem, hasHeadphones: !model.configurable.isEmpty)
                 .tabItem { Label("General", systemImage: "gearshape") }
-            ForEach(model.configurable) { device in
+                .tag(SettingsWindow.Tab.general)
+            ForEach(window.isVisible ? model.configurable : []) { device in
                 DeviceSettingsView(device: device)
                     .tabItem { Label(device.status.title, systemImage: device.status.symbol) }
+                    .tag(SettingsWindow.Tab.device(device.id))
             }
         }
         .frame(width: 540)
         .frame(minHeight: 620, maxHeight: .infinity)
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            model.refresh()
-        }
+        .background(WindowObserver(visibilityChanged: { window.isVisible = $0 }, becameKey: model.refresh))
     }
 }
 
