@@ -114,10 +114,11 @@ func noiseControl(_ mode: String, blocked: String? = nil, adaptive: Bool = false
 }
 
 /// EQ with the given preset selected. Without `isStored`, headphones only have a
-/// single set of gains, and custom is no preset that can be selected.
+/// single set of gains, and custom is no preset that can be selected. The curves of
+/// presets are only known if given.
 func equalizer(
     _ preset: String, gains: [Float] = [2, 1, 0, -1.5, 3], isStored: Bool = true, hasPreview: Bool = false,
-    blocked: String? = nil
+    blocked: String? = nil, curves: [String: [Float]] = [:]
 ) -> [Property] {
     let names = isStored ? ["off", "bass", "neutral", "custom"] : ["flat", "custom"]
     let choices = names.enumerated().map { index, name in
@@ -132,9 +133,12 @@ func equalizer(
     }
     let bands = ["150 Hz", "250 Hz", "1 kHz", "4 kHz", "8 kHz"]
     let number = UInt32(names.firstIndex(of: preset)!)
+    let kind = PropertyKind.gains(
+        bands: bands, min: -6, max: 6, step: isStored ? 0.5 : nil,
+        presets: curves.map { PresetCurve(preset: $0.key, gains: $0.value) })
     return [
         property("eq-preset", "EQ preset", .choice(choices: choices), .choice(number: number), false),
-        property("custom-eq", "Custom EQ", .gains(bands: bands, min: -6, max: 6, step: isStored ? 0.5 : nil), .gains(gains: gains), hasPreview),
+        property("custom-eq", "Custom EQ", kind, .gains(gains: gains), hasPreview),
     ]
 }
 

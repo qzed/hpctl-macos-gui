@@ -112,11 +112,14 @@ final class EqualizerModel {
         return profiles.first { $0.matches(curve.gains) }.map(Current.profile) ?? .unsaved
     }
 
-    /// The gains to show. Those of presets are not known.
+    /// The gains to show. Flat for presets whose gains are not known.
     var gains: [Float] {
-        guard let curve else { return [] }
-        return current == .preset ? curve.gains.map { _ in 0 } : curve.gains
+        guard let equalizer, let curve = equalizer.curve else { return [] }
+        return current == .preset ? equalizer.presetGains ?? curve.gains.map { _ in 0 } : curve.gains
     }
+
+    /// Whether the headphones use these gains.
+    var areGainsKnown: Bool { current != .preset || equalizer?.presetGains != nil }
 
     /// Whether there is something to save.
     var isChanged: Bool {

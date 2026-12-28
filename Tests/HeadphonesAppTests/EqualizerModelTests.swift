@@ -60,6 +60,26 @@ struct EqualizerModelTests {
         device.close()
     }
 
+    /// Changes to a preset start from its curve, and make a new one.
+    @Test func knownPreset() {
+        let bass: [Float] = [4.5, 2, 0, 1.5, 0]
+        let (model, fake, device) = connect(equalizer("bass", gains: warm, curves: ["bass": bass]))
+        #expect(model.current == .preset && model.gains == bass && model.areGainsKnown && !model.isChanged)
+
+        let changed = device.equalizer.gains.enumerated().map { $0 == 2 ? 1 : $1 }
+        model.finishAdjusting(changed)
+        #expect(fake.changes == [.gains(gains: [4.5, 2, 1, 1.5, 0])])
+        #expect(model.current == .unsaved && model.gains == changed && model.isChanged && model.areGainsKnown)
+
+        model.restore()
+        #expect(model.name == "Bass" && model.gains == bass && names == ["Warm", "Night"])
+
+        // Not known for this one.
+        model.choose(.preset(.choice(number: 2)))
+        #expect(model.name == "Neutral" && model.gains == flat && !model.areGainsKnown)
+        device.close()
+    }
+
     @Test func new() {
         let (model, _, device) = connect(equalizer("bass", gains: warm))
         model.finishAdjusting(other)

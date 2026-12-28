@@ -34,6 +34,17 @@ struct EqualizerTests {
         #expect(custom.isCurveUsed && custom.presets.map(\.label) == ["Flat"] && custom.custom == nil)
     }
 
+    /// The curves of presets are only known for some headphones.
+    @Test func presetGains() throws {
+        let curves: [String: [Float]] = ["bass": [4.5, 2, 0, 1.5, 0], "neutral": [1]]
+        #expect(try make(equalizer("bass", curves: curves)).presetGains == [4.5, 2, 0, 1.5, 0])
+        #expect(try make(equalizer("bass")).presetGains == nil)
+        #expect(try make(equalizer("custom", curves: curves)).presetGains == nil)
+
+        // Not for these bands.
+        #expect(try make(equalizer("neutral", curves: curves)).presetGains == nil)
+    }
+
     @Test func missing() throws {
         #expect(Equalizer(buds(.ready)) == nil)
 

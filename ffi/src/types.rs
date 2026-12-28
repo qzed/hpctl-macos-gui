@@ -331,6 +331,9 @@ pub enum PropertyKind {
         min: f32,
         max: f32,
         step: Option<f32>,
+
+        /// Curves of the presets, as far as these are known.
+        presets: Vec<PresetCurve>,
     },
 }
 
@@ -348,14 +351,31 @@ impl PropertyKind {
                 Some(Self::Flags { choices: choices.iter().map(Choice::from).collect(), min: *min })
             },
             Kind::Text { min_bytes, max_bytes } => Some(Self::Text { min_bytes: *min_bytes, max_bytes: *max_bytes }),
-            Kind::Gains { bands, min, max, step } => Some(Self::Gains {
+            Kind::Gains { bands, min, max, step, presets } => Some(Self::Gains {
                 bands: bands.iter().map(|band| band.label.clone()).collect(),
                 min: *min,
                 max: *max,
                 step: *step,
+                presets: presets.iter().map(PresetCurve::from).collect(),
             }),
             _ => None,
         }
+    }
+}
+
+/// Curve of a preset of an EQ, see [`headphones::EqPresetCurve`].
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct PresetCurve {
+    /// Name of the [`Choice`] for the preset.
+    pub preset: String,
+
+    /// Gains in dB, one for each band.
+    pub gains: Vec<f32>,
+}
+
+impl From<&headphones::EqPresetCurve> for PresetCurve {
+    fn from(curve: &headphones::EqPresetCurve) -> Self {
+        Self { preset: curve.preset.to_string(), gains: curve.gains.clone() }
     }
 }
 
@@ -537,9 +557,14 @@ mod test {
         assert_eq!(property.blocked.as_deref(), Some("Needs both earbuds."));
 
         let bands = [100.0, 1000.0].map(headphones::eq::EqBandInfo::with_frequency).to_vec();
-        let gains = PropertyKind::new(&ValueKind::Gains { bands, min: -6.0, max: 6.0, step: Some(0.5) });
+        let presets = vec![headphones::EqPresetCurve {
+            preset: headphones::ChoiceName::from_static("bass"),
+            gains: vec![4.5, 0.0],
+        }];
+        let gains = PropertyKind::new(&ValueKind::Gains { bands, min: -6.0, max: 6.0, step: Some(0.5), presets });
         let bands = vec!["100 Hz".into(), "1 kHz".into()];
-        assert_eq!(gains, Some(PropertyKind::Gains { bands, min: -6.0, max: 6.0, step: Some(0.5) }));
+        let presets = vec![PresetCurve { preset: "bass".into(), gains: vec![4.5, 0.0] }];
+        assert_eq!(gains, Some(PropertyKind::Gains { bands, min: -6.0, max: 6.0, step: Some(0.5), presets }));
 
         // Not supported yet.
         assert_eq!(Property::new(&info(ValueKind::Record(vec![])), &status), None);

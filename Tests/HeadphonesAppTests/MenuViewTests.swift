@@ -25,6 +25,8 @@ struct MenuViewTests {
         try await show("reconnecting", [buds(.connecting(error: nil), properties: noiseControl("anc"))])
         try await show("eq", [buds(.ready, properties: noiseControl("off") + equalizer("custom"))])
         try await show("eq-preset", [buds(.ready, properties: noiseControl("off") + equalizer("bass"))])
+        let bass = equalizer("bass", curves: ["bass": [4.5, 2, 0, 1.5, 0]])
+        try await show("eq-preset-known", [buds(.ready, properties: noiseControl("off") + bass)])
         let eqBlocked = equalizer("custom", blocked: "Needs both earbuds.")
         try await show("eq-blocked", [buds(.ready, left: nil, properties: eqBlocked)])
         try await show("eq-changed", [buds(.ready, properties: equalizer("custom"))]) { _ in }

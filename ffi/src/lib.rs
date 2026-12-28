@@ -20,7 +20,7 @@ use tokio::task::JoinHandle;
 use tracing_subscriber::EnvFilter;
 
 pub use types::{
-    BluetoothState, Choice, ConnectionState, Detail, DeviceStatus, ErrorInfo, ErrorKind, Group, Property, PropertyKind,
+    BluetoothState, Choice, ConnectionState, Detail, DeviceStatus, ErrorInfo, ErrorKind, Group, PresetCurve, Property, PropertyKind,
     PropertyValue,
 };
 pub use updates::{BluetoothUpdates, DeviceUpdates, StatusUpdates};

@@ -21,6 +21,9 @@ struct Equalizer: Equatable {
     /// The preset for the custom curve, if it can be selected.
     let custom: PropertyValue?
 
+    /// The gains of the selected preset, if known.
+    let presetGains: [Float]?
+
     /// Whether one of the presets is selected.
     var isPresetSelected: Bool { presets.contains { $0.value == selected } }
 
@@ -47,6 +50,9 @@ struct Equalizer: Equatable {
         self.custom = custom.flatMap { $0.isReadOnly ? nil : .choice(number: $0.number) }
         isCurveUsed = custom.map { $0.isReadOnly || selected == .choice(number: $0.number) } ?? true
         presets = preset?.options.filter { $0.name != KnownChoice.custom } ?? []
+        presetGains = preset?.choices.first { .choice(number: $0.number) == selected }.flatMap { [curve] in
+            curve?.presets[$0.name]
+        }
     }
 
     /// Why it cannot be changed right now, if so.
@@ -61,8 +67,11 @@ struct EqualizerCurve: Equatable {
     let range: ClosedRange<Float>
     let step: Float
 
+    /// The gains of presets by their name, as far as known.
+    let presets: [String: [Float]]
+
     init?(_ property: Property) {
-        guard case .gains(let bands, let min, let max, let step) = property.kind,
+        guard case .gains(let bands, let min, let max, let step, let presets) = property.kind,
             case .gains(let gains) = property.value,
             !gains.isEmpty, gains.count == bands.count, min < max
         else { return nil }
@@ -72,6 +81,9 @@ struct EqualizerCurve: Equatable {
         self.gains = gains
         range = min...max
         self.step = step ?? 0.1
+        self.presets = Dictionary(
+            presets.filter { $0.gains.count == bands.count }.map { ($0.preset, $0.gains) },
+            uniquingKeysWith: { first, _ in first })
     }
 
     var isFlat: Bool { gains.allSatisfy { $0 == 0 } }

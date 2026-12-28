@@ -21,7 +21,7 @@ struct EqualizerView: View {
             .frame(minHeight: 24)
 
             if let curve = equalizer.curve {
-                CurveEditor(curve: curve, gains: model.gains, isPreset: model.current == .preset) { model.adjust($0) }
+                CurveEditor(curve: curve, gains: model.gains, isKnown: model.areGainsKnown) { model.adjust($0) }
                     commit: { model.finishAdjusting($0) }
             }
 
@@ -144,9 +144,9 @@ struct CurveEditor: View {
     /// The gains to show while these are not being changed.
     let gains: [Float]
 
-    /// Whether a preset is selected, whose gains are not known. Changing the
-    /// curve starts a new one.
-    let isPreset: Bool
+    /// Whether these are the gains in use, unlike for presets whose gains are
+    /// not known. Changing the curve starts a new one then.
+    let isKnown: Bool
 
     /// Called for each step while dragging.
     let adjust: ([Float]) -> Void
@@ -158,7 +158,7 @@ struct CurveEditor: View {
     @Environment(\.isEnabled) private var isEnabled
 
     private var shown: [Float] { drag.gains ?? gains }
-    private var isActive: Bool { !isPreset || drag.gains != nil }
+    private var isActive: Bool { isKnown || drag.gains != nil }
 
     var body: some View {
         VStack(spacing: 4) {
