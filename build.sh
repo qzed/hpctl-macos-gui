@@ -64,6 +64,7 @@ rm -rf $app
 mkdir -p $app/Contents/{MacOS,Resources}
 cp Resources/Info.plist $app/Contents/
 cp Resources/Compiled/* $app/Contents/Resources/
+python3 licenses.py $cargo[2,-1] >$app/Contents/Resources/Licenses.txt
 cp .build/release/HeadphonesApp $app/Contents/MacOS/
 # Use the certificate created by certificate.sh, if there is one. Otherwise, only
 # sign it for this build.

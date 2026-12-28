@@ -39,6 +39,11 @@ struct GeneralSettingsView: View {
                 LabeledContent("Source code") {
                     Link("hpctl-macos-gui on GitHub", destination: URL(string: "https://github.com/qzed/hpctl-macos-gui")!)
                 }
+                if let licenses = Bundle.main.url(forResource: "Licenses", withExtension: "txt") {
+                    LabeledContent("Licenses") {
+                        Button("Show") { NSWorkspace.shared.open(licenses) }
+                    }
+                }
             } header: {
                 SettingsHeading(title: "About", symbol: "info", color: .blue)
             }
