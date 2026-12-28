@@ -2,25 +2,20 @@ import AppKit
 import HeadphonesCore
 import SwiftUI
 
-/// Content of the settings window, with a tab for each pair of headphones.
+/// Content of the settings window, with a tab for each pair of headphones, and one
+/// for the app itself.
 struct SettingsView: View {
     let model: AppModel
+    let loginItem: LoginItem
 
     var body: some View {
-        Group {
-            if model.configurable.isEmpty {
-                ContentUnavailableView(
-                    "No Headphones Connected", systemImage: "headphones",
-                    description: Text("Connect them to this Mac to change their settings.")
-                )
-            } else {
-                TabView {
-                    ForEach(model.configurable) { device in
-                        DeviceSettingsView(device: device)
-                            .tabItem { Label(device.status.title, systemImage: device.status.symbol) }
-                    }
-                }
+        TabView {
+            ForEach(model.configurable) { device in
+                DeviceSettingsView(device: device)
+                    .tabItem { Label(device.status.title, systemImage: device.status.symbol) }
             }
+            GeneralSettingsView(loginItem: loginItem, hasHeadphones: !model.configurable.isEmpty)
+                .tabItem { Label("General", systemImage: "gearshape") }
         }
         .frame(width: 540)
         .frame(minHeight: 620, maxHeight: .infinity)
@@ -202,6 +197,21 @@ struct SettingsIcon: View {
     }
 }
 
+/// Heading of a section.
+struct SettingsHeading: View {
+    let title: String
+    let symbol: String
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 8) {
+            SettingsIcon(symbol: symbol, color: color)
+            Text(title).font(.title3.weight(.semibold))
+        }
+        .padding(.bottom, 2)
+    }
+}
+
 /// Rows that are only shown after clicking on their title, anywhere in the row.
 struct FoldingRows<Content: View>: View {
     let title: String
@@ -260,11 +270,7 @@ struct SettingsSectionView: View {
                 }
             }
         } header: {
-            HStack(spacing: 8) {
-                SettingsIcon(symbol: icon.symbol, color: icon.color)
-                Text(section.label).font(.title3.weight(.semibold))
-            }
-            .padding(.bottom, 2)
+            SettingsHeading(title: section.label, symbol: icon.symbol, color: icon.color)
         } footer: {
             ForEach(section.blocked, id: \.self) { reason in
                 Text(reason).font(.subheadline).foregroundStyle(.secondary)

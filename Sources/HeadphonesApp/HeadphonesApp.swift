@@ -13,7 +13,7 @@ struct HeadphonesApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView(model: delegate.model)
+            SettingsView(model: delegate.model, loginItem: delegate.loginItem)
         }
     }
 }
@@ -21,6 +21,7 @@ struct HeadphonesApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel(manager: HeadphonesManager(), profiles: ProfileStore(url: ProfileStore.defaultURL))
+    let loginItem = LoginItem()
     private var signals: [any DispatchSourceSignal] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {

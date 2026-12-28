@@ -75,17 +75,14 @@ struct MenuView: View {
             }
 
             MenuDivider()
-            if !model.configurable.isEmpty {
-                Button("Settings…") {
-                    // The app is usually in the background, and so would be the
-                    // window.
-                    NSApplication.shared.activate()
-                    openSettings()
-                    dismiss()
-                }
-                .buttonStyle(MenuItemStyle())
-                .keyboardShortcut(",")
+            Button("Settings…") {
+                // The app is usually in the background, and so would be the window.
+                NSApplication.shared.activate()
+                openSettings()
+                dismiss()
             }
+            .buttonStyle(MenuItemStyle())
+            .keyboardShortcut(",")
             // Has to be called right from here: disconnecting needs the main
             // queue, which is blocked if this is called from a task.
             Button("Quit Headphones") { NSApplication.shared.terminate(nil) }
