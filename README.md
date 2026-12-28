@@ -9,6 +9,18 @@ It is based on the Rust crates of [hpctl][hpctl], which also provides a command 
 It requires macOS 14 or later, and a Mac with Apple silicon.
 Intel is not supported so far, as we cannot test this: please open an issue if you need it and can help with that.
 
+## Installation
+
+With [Homebrew][homebrew]:
+
+```sh
+$ brew install qzed/tap/hpctl-gui
+$ hpctl-gui
+```
+
+You can also download the app from the [releases][releases].
+macOS blocks it the first time then, as it is not registered with Apple: try to open it once, and then allow it in System Settings under Privacy & Security.
+
 ## Building
 
 This requires the Command Line Tools of Xcode (`xcode-select --install`), [Rust][rust], and the Protobuf compiler (`brew install protobuf`).
@@ -38,7 +50,7 @@ Your own EQ profiles are stored in `~/Library/Application Support/Headphones/equ
 ## Releasing
 
 1. Change the version in `Resources/Info.plist`, and commit that.
-2. Push a tag with the same version, e.g. `v0.1.0`.
+2. Push a tag with the same version, e.g. `v0.1.0`, or `v0.1.0-beta.1` for a pre-release.
    GitHub then builds and signs the app, and creates a draft of the release.
 3. Check and publish the draft, and update the package in the Homebrew tap.
 
@@ -73,5 +85,7 @@ $ mkdir -p build/menu && SNAPSHOTS=$PWD/build/menu ./build.sh test
 Licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT) at your option.
 
 [hpctl]: https://github.com/qzed/hpctl
+[homebrew]: https://brew.sh
+[releases]: https://github.com/qzed/hpctl-macos-gui/releases
 [rust]: https://rustup.rs
 [uniffi]: https://mozilla.github.io/uniffi-rs/
