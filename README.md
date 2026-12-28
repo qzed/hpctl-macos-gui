@@ -35,6 +35,15 @@ macOS may otherwise block the connection to the headphones for all apps until th
 
 Your own EQ profiles are stored in `~/Library/Application Support/Headphones/equalizer.json`.
 
+## Releasing
+
+1. Change the version in `Resources/Info.plist`, and commit that.
+2. Push a tag with the same version, e.g. `v0.1.0`.
+   GitHub then builds and signs the app, and creates a draft of the release.
+3. Check and publish the draft, and update the package in the Homebrew tap.
+
+Signing requires the certificate and its password as secrets `CERTIFICATE` and `CERTIFICATE_PASSWORD` of the environment `release`.
+
 ## Development
 
 - `ffi`: Swift bindings for the `headphones` crate, using [UniFFI][uniffi].

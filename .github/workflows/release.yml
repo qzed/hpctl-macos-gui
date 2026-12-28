@@ -1,0 +1,111 @@
+name: Release
+
+# Creates a draft of a release for each version tag, to be published manually.
+# Run it manually to only build and sign the app.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app
+
+jobs:
+  build:
+    name: Build and sign
+    runs-on: xcode-27
+    timeout-minutes: 30
+    # Has the certificate, and is only available for version tags and main.
+    environment: release
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Check the version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but Info.plist has version $version."
+            exit 1
+          fi
+
+      - name: Install the Protobuf compiler
+        run: brew install protobuf
+
+      - name: Run tests
+        run: ./build.sh test
+
+      - name: Add the certificate
+        env:
+          CERTIFICATE: ${{ secrets.CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
+        run: |
+          keychain=$RUNNER_TEMP/signing.keychain-db
+          password=$(openssl rand -hex 16)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+
+          base64 --decode <<<"$CERTIFICATE" >"$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+
+      - name: Build the app
+        run: ./build.sh
+
+      - name: Check the signature
+        run: |
+          codesign --verify --strict build/Headphones.app
+          codesign -d --verbose=2 build/Headphones.app 2>&1 | grep '^Authority=hpctl-macos-gui$'
+
+      - name: Pack the app
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+          # Without extended attributes: other programs, e.g. Homebrew, unpack these
+          # as additional files, which breaks the signature.
+          ditto -c -k --norsrc --noextattr --keepParent build/Headphones.app "build/Headphones-$version.zip"
+          unzip -q "build/Headphones-$version.zip" -d "$RUNNER_TEMP/unpacked"
+          codesign --verify --strict "$RUNNER_TEMP/unpacked/Headphones.app"
+          cd build && shasum -a 256 "Headphones-$version.zip" | tee "Headphones-$version.zip.sha256"
+
+      - name: Upload the app
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: build/Headphones-*.zip*
+          if-no-files-found: error
+
+      - name: Remove the certificate
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
+  release:
+    name: Create the draft
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download the app
+        uses: actions/download-artifact@v8
+        with:
+          name: release
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes
+          --title "Headphones ${GITHUB_REF_NAME#v}" Headphones-*.zip*
