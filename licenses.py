@@ -49,7 +49,9 @@ def packages():
 def texts(package):
     """The license files of a crate, or of its repository."""
     folder = pathlib.Path(package["manifest_path"]).parent
-    for folder in [folder, *folder.parents][:2 if package["source"] and "git+" in package["source"] else 1]:
+    # Only crates from Git or a local checkout are still in their repository.
+    is_published = (package["source"] or "").startswith("registry+")
+    for folder in [folder, *folder.parents][:1 if is_published else 2]:
         files = [
             file
             for file in sorted(folder.iterdir())
