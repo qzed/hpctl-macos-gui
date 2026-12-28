@@ -3,7 +3,7 @@
 A menu bar app for macOS to control headphones and earbuds: beyerdynamic AMIRON 300 and AVENTHO 300, and Google Pixel Buds.
 For now, it shows the connected headphones with their battery levels, and controls noise cancelling and the equalizer.
 
-It is based on the Rust crates of [pbpctrl][pbpctrl], which also provide a command line tool, `hpctl`.
+It is based on the Rust crates of [hpctl][hpctl], which also provides a command line tool.
 
 ## Building
 
@@ -38,10 +38,10 @@ macOS may otherwise block the connection to the headphones for all apps until th
 Any editor can be used, e.g. VS Code with the extensions for Swift and rust-analyzer.
 Run `build.sh` once before opening the project, as the bindings are missing otherwise, and again after changing `ffi`.
 
-The commit of pbpctrl to use is given in `ffi/Cargo.toml`.
+The commit of hpctl to use is given in `ffi/Cargo.toml`.
 To use a local checkout instead, e.g. to change both at once:
 ```sh
-$ PBPCTRL=../pbpctrl ./build.sh
+$ HPCTL=../hpctl ./build.sh
 ```
 
 To look at the menu in all its states without any headphones, save images of it:
@@ -53,6 +53,6 @@ $ mkdir -p build/menu && SNAPSHOTS=$PWD/build/menu ./build.sh test
 
 Licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT) at your option.
 
-[pbpctrl]: https://github.com/qzed/pbpctrl
+[hpctl]: https://github.com/qzed/hpctl
 [rust]: https://rustup.rs
 [uniffi]: https://mozilla.github.io/uniffi-rs/

@@ -5,7 +5,7 @@
 #   ./build.sh          build build/Headphones.app
 #   ./build.sh test     run all tests
 #
-# Set PBPCTRL to the path of a local checkout of pbpctrl to use that instead of
+# Set HPCTL to the path of a local checkout of hpctl to use that instead of
 # the commit given in ffi/Cargo.toml.
 
 set -euo pipefail
@@ -26,9 +26,9 @@ swift_flags=(-Xlinker -platform_version -Xlinker macos
     -Xlinker $MACOSX_DEPLOYMENT_TARGET -Xlinker $(xcrun --sdk macosx --show-sdk-version))
 
 cargo=(cargo --locked)
-if [[ -n ${PBPCTRL:-} ]]; then
+if [[ -n ${HPCTL:-} ]]; then
     # This also changes the lock file, so keep the original one.
-    cargo=(cargo --config "patch.'https://github.com/qzed/pbpctrl'.headphones.path='${PBPCTRL:A}/libheadphones'")
+    cargo=(cargo --config "patch.'https://github.com/qzed/hpctl'.headphones.path='${HPCTL:A}/libheadphones'")
     lock=$(mktemp)
     cp Cargo.lock $lock
     trap 'mv $lock Cargo.lock' EXIT
