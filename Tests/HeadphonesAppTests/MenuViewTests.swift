@@ -23,6 +23,10 @@ struct MenuViewTests {
         let blocked = noiseControl("anc", blocked: "Needs both earbuds.")
         try await show("blocked", [buds(.ready, left: nil, properties: blocked)])
         try await show("reconnecting", [buds(.connecting(error: nil), properties: noiseControl("anc"))])
+        try await show("eq", [buds(.ready, properties: noiseControl("off") + equalizer("custom"))])
+        try await show("eq-preset", [buds(.ready, properties: noiseControl("off") + equalizer("bass"))])
+        let eqBlocked = equalizer("custom", blocked: "Needs both earbuds.")
+        try await show("eq-blocked", [buds(.ready, left: nil, properties: eqBlocked)])
         let two = [buds(.ready, properties: noiseControl("anc")), headset]
         try await show("collapsed", two, collapsed: ["0"])
         try await show("both-collapsed", two, collapsed: ["0", "1"])
@@ -33,6 +37,31 @@ struct MenuViewTests {
         try await show("none", [buds(.disconnected)])
         try await show("off", [buds(.disconnected)], bluetooth: .off)
         try await show("not-permitted", [], bluetooth: .notPermitted)
+    }
+
+    /// Not higher than the screen.
+    @Test func height() async throws {
+        let manager = FakeManager()
+        let model = AppModel(manager: manager)
+        model.start()
+        let status = buds(.ready, properties: noiseControl("anc") + equalizer("custom"))
+        manager.devices.source.send([FakeDevice("1", status), FakeDevice("2", status)])
+        for _ in 0..<1000 where model.devices.count != 2 {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+
+        // The window of the menu proposes different sizes, down to zero.
+        for proposed in [0, 100, 5000] {
+            let height = { maxHeight in
+                NSHostingController(rootView: MenuView(model: model, maxHeight: maxHeight))
+                    .sizeThatFits(in: CGSize(width: 0, height: proposed)).height
+            }
+            let full = height(5000)
+            #expect(full > 700 && full < 1200)
+            #expect(height(400) == 400)
+            #expect(height(.infinity) == full)
+        }
+        await model.stop()
     }
 
     private func show(

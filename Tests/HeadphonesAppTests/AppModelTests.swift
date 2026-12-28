@@ -79,6 +79,32 @@ struct AppModelTests {
         device.close()
     }
 
+    /// Previews if possible, and otherwise changes the setting for each step.
+    @Test func adjust() {
+        let values = [1, 2].map { PropertyValue.gains(gains: [$0, 0, 0, 0, 0]) }
+
+        func drag(_ properties: [Property]) -> FakeDevice {
+            let fake = FakeDevice("1", buds(.ready, properties: properties))
+            let device = DeviceModel(fake)
+            let curve = device.status.properties[1]
+            values.forEach { device.adjust(curve, to: $0) }
+            device.finishAdjusting(curve, to: values[1])
+            device.close()
+            return fake
+        }
+
+        let preview = drag(equalizer("custom", hasPreview: true))
+        #expect(preview.previews == values && preview.changes == [values[1]])
+
+        // Not selected yet.
+        let other = drag(equalizer("bass", hasPreview: true))
+        #expect(other.previews.isEmpty && other.changes == [values[1]])
+
+        // The last one has been set already.
+        let direct = drag(equalizer("bass"))
+        #expect(direct.previews.isEmpty && direct.changes == values)
+    }
+
     @Test func collapse() async throws {
         let name = "HeadphonesAppTests.collapse"
         let defaults = try #require(UserDefaults(suiteName: name))

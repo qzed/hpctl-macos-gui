@@ -117,7 +117,7 @@ impl From<&headphones::ConnectionState> for ConnectionState {
 
 
 /// Everything the app shows about headphones, see [`headphones::Status`].
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct DeviceStatus {
     /// Name, as known to the system.
     pub name: Option<String>,
@@ -152,7 +152,7 @@ impl From<&headphones::Status> for DeviceStatus {
 
 /// A setting or state of the headphones, see [`headphones::PropertyInfo`] and
 /// [`headphones::PropertyStatus`].
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct Property {
     /// Stable ID. Properties of different vendors with the same ID have the same
     /// meaning, see [`headphones::known::property`].
@@ -180,6 +180,16 @@ pub struct Property {
     /// known one, if there is any.
     pub value: Option<PropertyValue>,
 
+    /// Whether this is being changed to that value.
+    pub is_pending: bool,
+
+    /// Whether the headphones can apply values without storing them, e.g. while
+    /// the user moves a slider. Otherwise, change the setting right away.
+    pub has_preview: bool,
+
+    /// Whether they can do so right now. Has no effect otherwise.
+    pub is_previewable: bool,
+
     /// Why the setting cannot be changed right now, if so.
     pub blocked: Option<String>,
 
@@ -199,6 +209,9 @@ impl Property {
             is_setting: info.is_setting(),
             kind: PropertyKind::new(&info.kind)?,
             value: status.shown().and_then(PropertyValue::new),
+            is_pending: status.pending.is_some(),
+            has_preview: info.access.preview,
+            is_previewable: status.previewable,
             blocked: status.blocked.clone(),
             is_relevant: status.relevant,
         })
@@ -206,7 +219,7 @@ impl Property {
 }
 
 /// Type of a property, see [`headphones::ValueKind`].
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum PropertyKind {
     /// On or off.
     Switch,
@@ -216,6 +229,16 @@ pub enum PropertyKind {
 
     /// A whole number, in the given range if there is any.
     Int { min: Option<i64>, max: Option<i64> },
+
+    /// Gains of the bands of an EQ in dB, in the given range, and in steps from
+    /// the lowest one if there are any.
+    Gains {
+        /// Names of the bands, e.g. `100 Hz`, from low to high frequencies.
+        bands: Vec<String>,
+        min: f32,
+        max: f32,
+        step: Option<f32>,
+    },
 }
 
 impl PropertyKind {
@@ -226,6 +249,12 @@ impl PropertyKind {
             Kind::Switch => Some(Self::Switch),
             Kind::Choice(choices) => Some(Self::Choice { choices: choices.iter().map(Choice::from).collect() }),
             Kind::Int { min, max, .. } => Some(Self::Int { min: *min, max: *max }),
+            Kind::Gains { bands, min, max, step } => Some(Self::Gains {
+                bands: bands.iter().map(|band| band.label.clone()).collect(),
+                min: *min,
+                max: *max,
+                step: *step,
+            }),
             _ => None,
         }
     }
@@ -263,7 +292,7 @@ impl From<&headphones::value::Choice> for Choice {
 }
 
 /// Value of a property, matching its [`PropertyKind`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum PropertyValue {
     Switch { is_on: bool },
 
@@ -271,16 +300,19 @@ pub enum PropertyValue {
     Choice { number: u32 },
 
     Int { value: i64 },
+
+    Gains { gains: Vec<f32> },
 }
 
 impl PropertyValue {
     fn new(value: &headphones::Value) -> Option<Self> {
         use headphones::Value;
 
-        match *value {
-            Value::Bool(is_on) => Some(Self::Switch { is_on }),
-            Value::Choice(number) => Some(Self::Choice { number }),
-            Value::Int(value) => Some(Self::Int { value }),
+        match value {
+            Value::Bool(is_on) => Some(Self::Switch { is_on: *is_on }),
+            Value::Choice(number) => Some(Self::Choice { number: *number }),
+            Value::Int(value) => Some(Self::Int { value: *value }),
+            Value::Gains(gains) => Some(Self::Gains { gains: gains.clone() }),
             _ => None,
         }
     }
@@ -292,6 +324,7 @@ impl From<PropertyValue> for headphones::Value {
             PropertyValue::Switch { is_on } => Self::Bool(is_on),
             PropertyValue::Choice { number } => Self::Choice(number),
             PropertyValue::Int { value } => Self::Int(value),
+            PropertyValue::Gains { gains } => Self::Gains(gains),
         }
     }
 }
@@ -383,10 +416,16 @@ mod test {
 
         let property = Property::new(&info(ValueKind::Int { min: Some(0), max: Some(5), unit: None }), &status).unwrap();
         assert_eq!((property.id.as_str(), property.group.as_deref()), ("anc-mode", Some("noise-control")));
-        assert!(property.is_main && property.is_setting && property.is_relevant);
+        assert!(property.is_main && property.is_setting && property.is_relevant && property.is_pending);
+        assert!(!property.has_preview && !property.is_previewable);
         assert_eq!(property.kind, PropertyKind::Int { min: Some(0), max: Some(5) });
         assert_eq!(property.value, Some(PropertyValue::Int { value: 2 }));
         assert_eq!(property.blocked.as_deref(), Some("Needs both earbuds."));
+
+        let bands = [100.0, 1000.0].map(headphones::eq::EqBandInfo::with_frequency).to_vec();
+        let gains = PropertyKind::new(&ValueKind::Gains { bands, min: -6.0, max: 6.0, step: Some(0.5) });
+        let bands = vec!["100 Hz".into(), "1 kHz".into()];
+        assert_eq!(gains, Some(PropertyKind::Gains { bands, min: -6.0, max: 6.0, step: Some(0.5) }));
 
         // Not supported yet.
         assert_eq!(Property::new(&info(ValueKind::Text { min_bytes: 0, max_bytes: None }), &status), None);
@@ -396,7 +435,7 @@ mod test {
     fn test_value() {
         use headphones::Value;
 
-        for value in [Value::Bool(true), Value::Choice(3), Value::Int(-1)] {
+        for value in [Value::Bool(true), Value::Choice(3), Value::Int(-1), Value::Gains(vec![0.5, -1.0])] {
             assert_eq!(Value::from(PropertyValue::new(&value).unwrap()), value);
         }
         assert_eq!(PropertyValue::new(&Value::Text("".into())), None);

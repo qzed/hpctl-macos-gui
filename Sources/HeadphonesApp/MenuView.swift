@@ -6,7 +6,26 @@ import SwiftUI
 struct MenuView: View {
     let model: AppModel
 
+    /// Scrolls if it would be higher than this.
+    var maxHeight = NSScreen.main?.visibleFrame.height ?? .infinity
+
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
+        .frame(width: MenuMetrics.width)
+        .frame(maxHeight: maxHeight, alignment: .top)
+        // The window of the menu proposes less, which would only leave a strip of
+        // the scroll view.
+        .fixedSize(horizontal: false, vertical: true)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            // The menu has been opened.
+            model.refresh()
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let message = model.bluetooth.message {
                 VStack(alignment: .leading, spacing: 10) {
@@ -56,11 +75,6 @@ struct MenuView: View {
                 .buttonStyle(MenuItemStyle())
         }
         .padding(.bottom, MenuMetrics.margin)
-        .frame(width: MenuMetrics.width)
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            // The menu has been opened.
-            model.refresh()
-        }
     }
 
     private func openBluetoothSettings() {
@@ -134,6 +148,9 @@ struct DeviceView: View {
                         BatteryView(levels: status.battery)
                     }
                     PropertyGroupView(device: device, group: KnownGroup.noiseControl)
+                    if let equalizer = Equalizer(status) {
+                        EqualizerView(device: device, equalizer: equalizer)
+                    }
                 }
                 .opacity(status.state == .ready ? 1 : 0.5)
             }

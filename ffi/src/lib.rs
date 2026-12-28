@@ -218,6 +218,24 @@ impl HeadphonesDevice {
 
         Arc::new(SettingChange(tokio::sync::Mutex::new(Some(task))))
     }
+
+    /// Apply a value without storing it, e.g. while the user moves a slider, see
+    /// [`Property::is_previewable`]. Call [`Self::set`] once the user is done.
+    ///
+    /// Can be called for each step like [`Self::set`]. The status does not
+    /// contain this value. Failing only means that it cannot be heard yet, so
+    /// this does not tell about it.
+    pub fn preview(&self, id: String, value: PropertyValue) {
+        let Ok(id) = PropertyId::new(id) else { return };
+        let preview = self.device.preview(&id, value.into());
+
+        self.runtime.spawn(async move {
+            match preview.await {
+                Ok(()) | Err(headphones::Error::Cancelled) => {},
+                Err(err) => tracing::debug!("failed to preview {id}: {err}"),
+            }
+        });
+    }
 }
 
 

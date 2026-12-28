@@ -140,6 +140,27 @@ final class DeviceModel: Identifiable {
         }
     }
 
+    /// Apply a value while the user moves a control. Does not show it, as the
+    /// control does so itself.
+    func adjust(_ property: Property, to value: PropertyValue) {
+        // There may be no preview right now, even if there is one in general.
+        if property.hasPreview {
+            if property.isPreviewable { device.preview(id: property.id, value: value) }
+        } else {
+            set(property, to: value)
+        }
+    }
+
+    /// Store the value once the user has stopped moving the control.
+    func finishAdjusting(_ property: Property, to value: PropertyValue) {
+        let current = status.properties.first { $0.id == property.id }
+
+        // Previews have to be stored, even if the value is the same as before.
+        if property.hasPreview || current?.value != value {
+            set(property, to: value)
+        }
+    }
+
     func retry() {
         device.retry()
     }

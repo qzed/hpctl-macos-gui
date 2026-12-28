@@ -25,7 +25,7 @@ func noiseControl(_ mode: String, blocked: String? = nil, adaptive: Bool = false
         Property(
             id: id, label: label, description: nil, group: "noise-control", isMain: true,
             isSetting: id != "adaptive-anc-level", kind: kind, value: value,
-            blocked: id == "anc-mode" ? blocked : nil, isRelevant: isRelevant)
+            isPending: false, hasPreview: false, isPreviewable: false, blocked: id == "anc-mode" ? blocked : nil, isRelevant: isRelevant)
     }
     let number = modes.first { $0.name == mode }!.number
     return [
@@ -34,6 +34,32 @@ func noiseControl(_ mode: String, blocked: String? = nil, adaptive: Bool = false
         property("transparency-level", "Transparency level", .int(min: 0, max: 5), .int(value: 3), mode == "transparency"),
         property("wind-noise-reduction", "Wind noise reduction", .switch, .switch(isOn: true), mode == "anc"),
         property("adaptive-anc-level", "Adaptive noise cancelling level", .int(min: 0, max: nil), .int(value: 3), mode == "anc"),
+    ]
+}
+
+/// EQ with the given preset selected. Without `isStored`, headphones only have a
+/// single set of gains, and custom is no preset that can be selected.
+func equalizer(
+    _ preset: String, gains: [Float] = [2, 1, 0, -1.5, 3], isStored: Bool = true, hasPreview: Bool = false,
+    blocked: String? = nil
+) -> [Property] {
+    let names = isStored ? ["off", "bass", "neutral", "custom"] : ["flat", "custom"]
+    let choices = names.enumerated().map { index, name in
+        Choice(
+            number: UInt32(index), name: name, label: name.capitalized, description: nil,
+            isReadOnly: name == "custom" && !isStored)
+    }
+    let property = { (id: String, label: String, kind: PropertyKind, value: PropertyValue, hasPreview: Bool) in
+        Property(
+            id: id, label: label, description: nil, group: "equalizer", isMain: true, isSetting: true, kind: kind,
+            value: value, isPending: false, hasPreview: hasPreview, isPreviewable: hasPreview && preset == "custom",
+            blocked: blocked, isRelevant: true)
+    }
+    let bands = ["150 Hz", "250 Hz", "1 kHz", "4 kHz", "8 kHz"]
+    let number = UInt32(names.firstIndex(of: preset)!)
+    return [
+        property("eq-preset", "EQ preset", .choice(choices: choices), .choice(number: number), false),
+        property("custom-eq", "Custom EQ", .gains(bands: bands, min: -6, max: 6, step: isStored ? 0.5 : nil), .gains(gains: gains), hasPreview),
     ]
 }
 
@@ -109,6 +135,8 @@ final class FakeDevice: HeadphonesDevice, @unchecked Sendable {
     private let fakeAddress: String
     private var current: DeviceStatus
     private(set) var refreshed = 0
+    private(set) var previews: [PropertyValue] = []
+    private(set) var changes: [PropertyValue] = []
 
     /// Why changing settings fails, if so.
     var error: ErrorInfo?
@@ -128,6 +156,7 @@ final class FakeDevice: HeadphonesDevice, @unchecked Sendable {
     override func refresh() async { refreshed += 1 }
 
     override func set(id: String, value: PropertyValue) -> SettingChange {
+        changes.append(value)
         let previous = current
         let index = current.properties.firstIndex { $0.id == id }!
         current.properties[index].value = value
@@ -135,9 +164,15 @@ final class FakeDevice: HeadphonesDevice, @unchecked Sendable {
         // Other settings apply to the new mode.
         if id == "anc-mode", let option = current.properties[index].options.first(where: { $0.value == value }) {
             let relevant = noiseControl(option.name!, adaptive: true).filter(\.isRelevant).map(\.id)
-            for index in current.properties.indices {
+            for index in current.properties.indices where current.properties[index].group == "noise-control" {
                 current.properties[index].isRelevant = relevant.contains(current.properties[index].id)
             }
+        }
+
+        // Selects it.
+        if id == "custom-eq", let preset = current.properties.firstIndex(where: { $0.id == "eq-preset" }) {
+            let custom = current.properties[preset].choices.first { $0.name == "custom" }!
+            current.properties[preset].value = .choice(number: custom.number)
         }
 
         if error != nil {
@@ -146,6 +181,8 @@ final class FakeDevice: HeadphonesDevice, @unchecked Sendable {
         updates.source.send(current)
         return FakeChange(error)
     }
+
+    override func preview(id: String, value: PropertyValue) { previews.append(value) }
 }
 
 final class FakeManager: HeadphonesManager, @unchecked Sendable {
