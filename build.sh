@@ -61,8 +61,9 @@ fi
 swift build --configuration release $swift_flags
 
 rm -rf $app
-mkdir -p $app/Contents/MacOS
+mkdir -p $app/Contents/{MacOS,Resources}
 cp Resources/Info.plist $app/Contents/
+cp Resources/Compiled/* $app/Contents/Resources/
 cp .build/release/HeadphonesApp $app/Contents/MacOS/
 # Use the certificate created by certificate.sh, if there is one. Otherwise, only
 # sign it for this build.
