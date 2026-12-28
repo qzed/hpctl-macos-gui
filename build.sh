@@ -64,6 +64,10 @@ rm -rf $app
 mkdir -p $app/Contents/MacOS
 cp Resources/Info.plist $app/Contents/
 cp .build/release/HeadphonesApp $app/Contents/MacOS/
-codesign --force --sign "${CODESIGN_IDENTITY:--}" $app
+# Use the certificate created by certificate.sh, if there is one. Otherwise, only
+# sign it for this build.
+identity=${CODESIGN_IDENTITY:-$(security find-identity -p codesigning |
+    awk '/"hpctl-macos-gui"/ && !found++ { print $2 }')}
+codesign --force --sign "${identity:--}" $app
 
 echo "Built $app"

@@ -18,8 +18,9 @@ $ open build/Headphones.app
 ```
 
 macOS asks whether to allow Bluetooth when starting the app for the first time.
-It asks again after each change, as the app is only signed locally.
-Set `CODESIGN_IDENTITY` to the name of a signing certificate to avoid that.
+It asks again after each change, unless the app is signed with a certificate.
+Run `./certificate.sh` once to create one, which is then used by `build.sh`.
+To use another one, set `CODESIGN_IDENTITY` to its name.
 
 To see log messages, start it from a terminal instead, which then needs the permission:
 ```sh
