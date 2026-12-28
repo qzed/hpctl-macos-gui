@@ -66,7 +66,7 @@ struct MenuView: View {
                     .padding(.vertical, 4)
                 ForEach(model.notConnected) { device in
                     HStack(spacing: 10) {
-                        DeviceIcon(status: device.status)
+                        DeviceIcon(device: device, size: .small)
                         Text(device.status.title)
                     }
                     .padding(.horizontal, MenuMetrics.inset)
@@ -130,7 +130,7 @@ struct DeviceView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            DeviceIcon(status: status)
+            DeviceIcon(device: device, size: .small)
             VStack(alignment: .leading, spacing: 1) {
                 Text(status.title).fontWeight(.semibold)
                 if let details = isCollapsed ? status.summary : status.details, !details.isEmpty {
@@ -208,22 +208,6 @@ struct BatteryView: View {
     private func accessibilityValue(_ level: BatteryLevel) -> String {
         guard let percent = level.percent else { return "Not known" }
         return level.isCharging ? "\(percent)%, charging" : "\(percent)%"
-    }
-}
-
-/// Symbol of the headphones, highlighted if these can be used.
-struct DeviceIcon: View {
-    let status: DeviceStatus
-
-    private var isReady: Bool { status.state == .ready }
-
-    var body: some View {
-        Image(systemName: status.symbol)
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(isReady ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-            .frame(width: 28, height: 28)
-            .background(isReady ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .circle)
-            .accessibilityHidden(true)
     }
 }
 

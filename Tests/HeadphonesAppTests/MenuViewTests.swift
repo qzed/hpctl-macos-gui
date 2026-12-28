@@ -40,6 +40,14 @@ struct MenuViewTests {
         try await show("eq-naming", [buds(.ready, properties: equalizer("custom"))]) { $0.save() }
         try await show("eq-asking", [buds(.ready, properties: equalizer("custom"))]) { $0.choose(.new) }
         try await show("eq-deleted", [buds(.ready, properties: equalizer("custom"))]) { $0.delete() }
+        let models = [
+            buds(.ready, model: "AMIRON 300"),
+            DeviceStatus(name: "AVENTHO 300", model: "AVENTHO 300", state: .ready, battery: headset.battery),
+            buds(.connecting(error: nil), model: "Pixel Buds Pro 2"),
+        ]
+        try await show("models", models)
+        try await show("models-dark", models, collapsed: ["1", "2"], appearance: .darkAqua)
+        try await show("models-disconnected", [models[0], buds(.disconnected, model: "Pixel Buds Pro 2"), buds(.disconnected)])
         let two = [buds(.ready, properties: noiseControl("anc")), headset]
         try await show("collapsed", two, collapsed: ["0"])
         try await show("both-collapsed", two, collapsed: ["0", "1"])
@@ -79,8 +87,9 @@ struct MenuViewTests {
 
     private func show(
         _ name: String, _ devices: [DeviceStatus], bluetooth: BluetoothState = .on, collapsed: [String] = [],
-        prepare: (EqualizerModel) -> Void = { _ in }
+        appearance: NSAppearance.Name = .aqua, prepare: (EqualizerModel) -> Void = { _ in }
     ) async throws {
+        Drawings.useSources()
         let manager = FakeManager()
         let model = AppModel(manager: manager, profiles: ProfileStore(url: nil), defaults: .temporary())
         model.start()
@@ -98,7 +107,7 @@ struct MenuViewTests {
         model.devices.first.map { prepare($0.equalizer) }
 
         let view = NSHostingView(rootView: MenuView(model: model).background(Color(nsColor: .windowBackgroundColor)))
-        view.appearance = NSAppearance(named: .aqua)
+        view.appearance = NSAppearance(named: appearance)
         view.frame.size = view.fittingSize
         view.layoutSubtreeIfNeeded()
         #expect(view.frame.width == MenuMetrics.width && view.frame.height > 60)

@@ -139,6 +139,10 @@ pub struct DeviceStatus {
     /// Name, as known to the system.
     pub name: Option<String>,
 
+    /// Name of the model, e.g. `AMIRON 300`. Not known before connecting to the
+    /// settings for the first time, or if the model is not supported.
+    pub model: Option<String>,
+
     pub state: ConnectionState,
 
     /// Last known battery levels. Empty if not known.
@@ -159,6 +163,10 @@ impl From<&headphones::Status> for DeviceStatus {
 
         Self {
             name: status.name.clone(),
+            model: snapshot.and_then(|snapshot| match &snapshot.description().model {
+                headphones::Model::Known(name) => Some(name.clone()),
+                headphones::Model::Unknown(_) => None,
+            }),
             state: ConnectionState::from(&status.state),
             battery: battery.iter().flat_map(|battery| &battery.levels).map(BatteryLevel::from).collect(),
             properties: snapshot.iter()

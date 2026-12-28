@@ -53,8 +53,8 @@ struct SettingsTests {
         #expect(language.shownOptions.map(\.label) == ["English", "German", "Unknown (9)"])
     }
 
-    private func connect(_ properties: [Property]) -> (DeviceModel, FakeDevice) {
-        let fake = FakeDevice("1", buds(.ready, properties: properties))
+    private func connect(_ properties: [Property], model: String? = nil) -> (DeviceModel, FakeDevice) {
+        let fake = FakeDevice("1", buds(.ready, model: model, properties: properties))
         return (DeviceModel(fake, profiles: ProfileStore(url: nil), defaults: .temporary()), fake)
     }
 

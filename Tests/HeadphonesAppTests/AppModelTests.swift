@@ -4,8 +4,10 @@ import Testing
 
 @testable import HeadphonesApp
 
-func buds(_ state: ConnectionState, left: UInt8? = 80, properties: [Property] = []) -> DeviceStatus {
-    DeviceStatus(name: "Buds", state: state, battery: [
+func buds(
+    _ state: ConnectionState, model: String? = nil, left: UInt8? = 80, properties: [Property] = []
+) -> DeviceStatus {
+    DeviceStatus(name: model ?? "Buds", model: model, state: state, battery: [
         BatteryLevel(part: .left, percent: left, charging: nil, remaining: 6 * 3600 + 30 * 60),
         BatteryLevel(part: .right, percent: 75, charging: .notCharging, remaining: 7 * 3600),
         BatteryLevel(part: .case, percent: 40, charging: .charging, remaining: nil),
@@ -120,6 +122,33 @@ struct AppModelTests {
         // The last one has been set already.
         let direct = drag(equalizer("bass"))
         #expect(direct.previews.isEmpty && direct.changes == values)
+    }
+
+    /// Known before connecting, also after starting the app again.
+    @Test func model() async throws {
+        let defaults = UserDefaults.temporary()
+        func start(_ address: String, _ status: DeviceStatus) -> (DeviceModel, FakeDevice) {
+            let fake = FakeDevice(address, status)
+            return (DeviceModel(fake, profiles: ProfileStore(url: nil), defaults: defaults), fake)
+        }
+
+        let (first, fake) = start("1", buds(.connecting(error: nil)))
+        #expect(first.model == nil)
+        fake.updates.source.send(buds(.ready, model: "AMIRON 300"))
+        try await wait { first.model != nil }
+        #expect(first.model == "AMIRON 300")
+        first.close()
+
+        // Connected already.
+        let (second, _) = start("2", buds(.ready, model: "AVENTHO 300"))
+        #expect(second.model == "AVENTHO 300")
+        second.close()
+
+        for (address, model) in [("1", "AMIRON 300"), ("2", "AVENTHO 300"), ("3", nil)] {
+            let (device, _) = start(address, buds(.disconnected))
+            #expect(device.model == model)
+            device.close()
+        }
     }
 
     @Test func collapse() async throws {

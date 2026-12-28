@@ -68,12 +68,7 @@ private struct DeviceHeader: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: status.symbol)
-                .font(.system(size: 30, weight: .medium))
-                .foregroundStyle(isReady ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-                .frame(width: 68, height: 68)
-                .background(isReady ? AnyShapeStyle(Color.accentColor.gradient) : AnyShapeStyle(.quaternary), in: .circle)
-                .accessibilityHidden(true)
+            DeviceIcon(device: device, size: .large)
 
             if let property = status.nameProperty, case .text(let name) = property.value {
                 NameView(property: property, name: name) { device.change(property, to: .text(text: $0)) }

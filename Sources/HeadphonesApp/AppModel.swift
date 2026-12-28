@@ -107,8 +107,15 @@ final class DeviceModel: Identifiable {
     nonisolated let id: String
 
     private(set) var status: DeviceStatus {
-        didSet { equalizer.statusChanged() }
+        didSet {
+            rememberModel()
+            equalizer.statusChanged()
+        }
     }
+
+    /// Name of the model. The headphones only tell this once connected, so this is
+    /// also stored for the next time the app is started.
+    private(set) var model: String?
 
     /// Set right after everything else.
     private(set) var equalizer: EqualizerModel!
@@ -123,12 +130,18 @@ final class DeviceModel: Identifiable {
     private(set) var unconfirmed: (property: Property, value: PropertyValue)?
 
     private let device: HeadphonesDevice
+    private let defaults: UserDefaults
     private var task: Task<Void, Never>?
+
+    private static let modelKey = "models"
 
     init(_ device: HeadphonesDevice, profiles: ProfileStore, defaults: UserDefaults) {
         self.device = device
+        self.defaults = defaults
         id = device.address()
         status = device.status()
+        model = defaults.value(Self.modelKey, for: id) as? String
+        rememberModel()
         equalizer = EqualizerModel(self, profiles: profiles, defaults: defaults)
         equalizer.statusChanged()
 
@@ -139,6 +152,12 @@ final class DeviceModel: Identifiable {
                 if let self, self.status != status { self.status = status }
             }
         }
+    }
+
+    private func rememberModel() {
+        guard let current = status.model, current != model else { return }
+        model = current
+        defaults.set(current, Self.modelKey, for: id)
     }
 
     /// Stop keeping this up to date.

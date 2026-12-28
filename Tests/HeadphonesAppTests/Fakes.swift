@@ -4,8 +4,15 @@ import HeadphonesCore
 @testable import HeadphonesApp
 
 extension DeviceStatus {
-    init(name: String?, state: ConnectionState, battery: [BatteryLevel]) {
-        self.init(name: name, state: state, battery: battery, properties: [], groups: [])
+    init(name: String?, model: String? = nil, state: ConnectionState, battery: [BatteryLevel]) {
+        self.init(name: name, model: model, state: state, battery: battery, properties: [], groups: [])
+    }
+}
+
+extension Drawings {
+    /// Use the ones of the repository.
+    static func useSources() {
+        folder = URL(filePath: #filePath).appending(path: "../../../Resources/Drawings").standardizedFileURL
     }
 }
 

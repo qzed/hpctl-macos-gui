@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 626 302" width="626" height="302">
+  <defs>
+    <radialGradient id="lobe" cx="0.3" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#4d4d50"/>
+      <stop offset="1" stop-color="#1a1a1c"/>
+    </radialGradient>
+    <linearGradient id="tip" x1="0.2" y1="0.1" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#0f0f10"/>
+      <stop offset="0.6" stop-color="#2b2b2d"/>
+      <stop offset="1" stop-color="#4a4a4d"/>
+    </linearGradient>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c2c2e"/>
+      <stop offset="0.8" stop-color="#3b3b3e"/>
+      <stop offset="1" stop-color="#1e1e20"/>
+    </linearGradient>
+    <radialGradient id="cap" cx="0.4" cy="0.32" r="0.72">
+      <stop offset="0" stop-color="#f3ece3"/>
+      <stop offset="0.6" stop-color="#ddd4ca"/>
+      <stop offset="0.9" stop-color="#c2b8ad"/>
+      <stop offset="1" stop-color="#a99f94"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(2 2)">
+    <g id="half">
+      <circle cx="75" cy="120" r="74" fill="url(#lobe)"/>
+      <path d="M255 146 C292 158 311 196 305 232 C298 272 262 299 220 297 C186 295 160 280 146 262 L160 150 Z" fill="url(#tip)"/>
+      <path d="M264 150 C276 205 238 268 158 272" fill="none" stroke="#68686c" stroke-width="5"/>
+      <circle cx="150" cy="150" r="114" fill="url(#base)"/>
+      <circle cx="160" cy="114" r="113" fill="url(#cap)"/>
+      <g transform="translate(124 196) rotate(24)" fill="none" stroke="#6d655d" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="0.1 4.9">
+        <path d="M-37.4 -13.2 H37.4"/>
+        <path d="M-45.5 -8.8 H45.5"/>
+        <path d="M-46.9 -4.4 H46.9"/>
+        <path d="M-47.0 0.0 H47.0"/>
+        <path d="M-46.9 4.4 H46.9"/>
+        <path d="M-45.5 8.8 H45.5"/>
+        <path d="M-37.4 13.2 H37.4"/>
+      </g>
+      <g fill="none" stroke="#8d857c" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.1 4.1">
+        <path d="M168.5 8.3 A106 106 0 0 1 234.5 38.6"/>
+        <path d="M168.1 13.3 A101 101 0 0 1 231.0 42.2"/>
+      </g>
+    </g>
+    <use href="#half" xlink:href="#half" transform="translate(622 0) scale(-1 1)"/>
+  </g>
+</svg>

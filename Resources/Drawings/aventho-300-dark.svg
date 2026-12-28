@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 368 445" width="368" height="445">
+  <defs>
+    <linearGradient id="pad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#69696b"/>
+      <stop offset="1" stop-color="#565658"/>
+    </linearGradient>
+    <linearGradient id="outer" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#939396"/>
+      <stop offset="1" stop-color="#656568"/>
+    </linearGradient>
+    <linearGradient id="shell" x1="0.2" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#707072"/>
+      <stop offset="0.5" stop-color="#59595b"/>
+      <stop offset="1" stop-color="#49494a"/>
+    </linearGradient>
+    <linearGradient id="cushion" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#737376"/>
+      <stop offset="0.5" stop-color="#656567"/>
+      <stop offset="1" stop-color="#545456"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#a5a29f"/>
+      <stop offset="0.45" stop-color="#c9c5c1"/>
+      <stop offset="1" stop-color="#98948f"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(2 2)">
+    <g id="half">
+      <path d="M0 173 C3 122 32 62 88 25 C118 6 150 0 182 0 L182 35 C170 33 163 47 145 49 C98 60 46 112 31 168 C30 172 28 174 25 174 L4 175 C1 175 0 175 0 173 Z" fill="url(#pad)"/>
+      <path d="M0 173 C3 122 32 62 88 25 C118 6 150 0 182 0 L182 7 C152 7 122 13 93 31 C40 66 11 122 7 175 L4 175 C1 175 0 175 0 173 Z" fill="url(#outer)"/>
+      <rect x="8" y="173" width="11" height="14" fill="#8c8c8f"/>
+      <path d="M23 262 C23 257 25 253 29 250 L50 237 L84 230 C92 228 95 230 96 235 L110 432 C110 438 109 440 104 440 L96 441 C92 441 90 440 87 437 L45 386 C43 383 42 381 41 378 L24 305 C22 290 22 275 23 260 Z" fill="url(#shell)"/>
+      <path d="M50 237 L84 230 L96 235 L103 330 L45 386 L41 378 L70 330 Z" fill="#ffffff" fill-opacity="0.050"/>
+      <path d="M78 233 L98 229 L118 436 L104 440 L88 330 Z" fill="#0c0c0d"/>
+      <path d="M84 246 L93 244 L97 282 L89 284 Z M104 388 L113 387 L115 404 L106 406 Z" fill="#89898d"/>
+      <path d="M92 229 C104 224 114 226 119 237 C134 285 151 354 154 410 C155 426 147 434 134 434 L117 436 C111 372 103 300 92 229 Z" fill="url(#cushion)"/>
+      <path d="M0 184 L23 184 L23 200 C31 217 43 233 56 251 C72 274 86 296 93 316 C95 327 84 332 75 325 C65 299 46 262 21 238 C7 224 0 214 0 200 Z" fill="url(#metal)"/>
+      <path d="M23 200 C31 217 43 233 56 251 C72 274 86 296 93 316" fill="none" stroke="#ffffff" stroke-opacity="0.550" stroke-width="2.500"/>
+    </g>
+    <use href="#half" xlink:href="#half" transform="translate(364 0) scale(-1 1)"/>
+  </g>
+</svg>

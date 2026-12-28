@@ -53,13 +53,13 @@ final class EqualizerModel {
 
     /// The profile selected last, even while a preset is selected.
     private var selection: UUID? {
-        didSet { store(selection?.uuidString, key: Self.selectionKey) }
+        didSet { defaults.set(selection?.uuidString, Self.selectionKey, for: device.id) }
     }
 
     /// The last curve of the headphones, to notice if it is changed while the app
     /// is not connected.
     private var known: [Float]? {
-        didSet { if known != oldValue { store(known, key: Self.knownKey) } }
+        didSet { if known != oldValue { defaults.set(known, Self.knownKey, for: device.id) } }
     }
 
     /// Curves this app has set lately, which may not have been applied yet.
@@ -82,14 +82,8 @@ final class EqualizerModel {
         self.device = device
         self.profiles = profiles
         self.defaults = defaults
-        selection = (defaults.dictionary(forKey: Self.selectionKey)?[device.id] as? String).flatMap(UUID.init)
-        known = defaults.dictionary(forKey: Self.knownKey)?[device.id] as? [Float]
-    }
-
-    private func store(_ value: Any?, key: String) {
-        var values = defaults.dictionary(forKey: key) ?? [:]
-        values[device.id] = value
-        defaults.set(values, forKey: key)
+        selection = (defaults.value(Self.selectionKey, for: device.id) as? String).flatMap(UUID.init)
+        known = defaults.value(Self.knownKey, for: device.id) as? [Float]
     }
 
     // MARK: Current state
