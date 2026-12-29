@@ -179,6 +179,8 @@ struct DeviceView: View {
 struct BatteryView: View {
     let levels: [BatteryLevel]
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         HStack(spacing: 14) {
             ForEach(levels, id: \.part) { level in
@@ -197,6 +199,9 @@ struct BatteryView: View {
                         .gaugeStyle(.accessoryLinearCapacity)
                         .labelsHidden()
                         .tint(level.percent == nil ? .clear : level.isLow ? .red : .green)
+                        // Loses its tint when the appearance changes (macOS 27.3), so
+                        // create a new one.
+                        .id(colorScheme)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(level.label)
