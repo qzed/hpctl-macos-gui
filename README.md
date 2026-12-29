@@ -4,6 +4,11 @@ A menu bar app for macOS to control headphones and earbuds: beyerdynamic AMIRON 
 For now, it shows the connected headphones with their battery levels, and controls noise cancelling and the equalizer.
 All other settings are in the settings window.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/app-dark.png">
+  <img src="docs/app-light.png" width="800" alt="The settings window and the menu, showing the battery levels, noise cancelling, equalizer, and touch controls of the AMIRON 300">
+</picture>
+
 It is based on the Rust crates of [hpctl][hpctl], which also provides a command line tool.
 
 It requires macOS 14 or later, and a Mac with Apple silicon.
