@@ -58,6 +58,8 @@ struct DeviceSettingsView: View {
         }
         .formStyle(.grouped)
         .task(id: isReady) { if isReady { await device.loadDetails() } }
+        // Do not keep playing the sound of a test.
+        .onDisappear { device.tests.reset() }
     }
 }
 
@@ -336,6 +338,8 @@ private struct SettingsRowView: View {
             if let change = device.unconfirmed, change.property.id == property.id {
                 confirmation
             }
+        case .test(let test):
+            TestView(test: test, model: device.tests)
         case .sides(let sides):
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                 GridRow {

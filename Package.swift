@@ -16,6 +16,8 @@ let package = Package(
             dependencies: ["HeadphonesFFI"],
             linkerSettings: [
                 .unsafeFlags([library]),
+                .linkedFramework("AudioToolbox"),
+                .linkedFramework("CoreAudio"),
                 .linkedFramework("CoreBluetooth"),
                 .linkedFramework("IOBluetooth"),
                 .linkedLibrary("iconv"),

@@ -49,10 +49,13 @@ enum SettingsRow: Identifiable, Equatable {
     /// Settings for both sides that follow each other.
     case sides([Sides])
 
+    case test(Test)
+
     var id: String {
         switch self {
         case .single(let property): property.id
         case .sides(let sides): "sides-\(sides[0].label)"
+        case .test(let test): test.id
         }
     }
 
@@ -60,6 +63,7 @@ enum SettingsRow: Identifiable, Equatable {
         switch self {
         case .single(let property): [property]
         case .sides(let sides): sides.flatMap { [$0.left, $0.right].compactMap { $0 } }
+        case .test: []
         }
     }
 }
@@ -68,8 +72,8 @@ extension DeviceStatus {
     /// The name, if the headphones can be renamed.
     var nameProperty: Property? { properties.first { $0.id == KnownProperty.name && $0.isSetting && $0.value != nil } }
 
-    /// Everything that is not in the menu, in the order given by the headphones.
-    /// Without the name, which is shown at the top.
+    /// Everything that is not in the menu, in the order given by the headphones, with
+    /// tests last in each section. Without the name, which is shown at the top.
     var settings: [SettingsSection] {
         groups.compactMap { group in
             let shown = properties.filter {
@@ -79,7 +83,8 @@ extension DeviceStatus {
             let section = SettingsSection(
                 id: group.id,
                 label: group.label,
-                rows: rows(shown.filter { $0.prominence == .main || $0.prominence == .normal }),
+                rows: rows(shown.filter { $0.prominence == .main || $0.prominence == .normal })
+                    + tests.filter { $0.group == group.id }.map(SettingsRow.test),
                 details: rows(shown.filter { $0.prominence == .detail && $0.isSetting })
             )
             return section.rows.isEmpty && section.details.isEmpty ? nil : section

@@ -18,6 +18,7 @@ ROOT = pathlib.Path(__file__).parent
 EXTRA = {
     "https://github.com/madsmtm/objc2": "objc2.txt",
     "https://github.com/mozilla/uniffi-rs": "uniffi.txt",
+    "https://github.com/rustaudio/sample.git": "dasp.txt",
 }
 
 

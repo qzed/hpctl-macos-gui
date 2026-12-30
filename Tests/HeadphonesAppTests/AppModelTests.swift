@@ -11,7 +11,7 @@ func buds(
         BatteryLevel(part: .left, percent: left, charging: nil, remaining: 6 * 3600 + 30 * 60),
         BatteryLevel(part: .right, percent: 75, charging: .notCharging, remaining: 7 * 3600),
         BatteryLevel(part: .case, percent: 40, charging: .charging, remaining: nil),
-    ], properties: properties, groups: settingGroups)
+    ], properties: properties, tests: [], groups: settingGroups)
 }
 
 @MainActor

@@ -120,6 +120,8 @@ final class DeviceModel: Identifiable {
     /// Set right after everything else.
     private(set) var equalizer: EqualizerModel!
 
+    let tests: TestModel
+
     /// Why the last change of a setting has failed, if so.
     private(set) var failure: Message?
 
@@ -138,7 +140,9 @@ final class DeviceModel: Identifiable {
     init(_ device: HeadphonesDevice, profiles: ProfileStore, defaults: UserDefaults) {
         self.device = device
         self.defaults = defaults
-        id = device.address()
+        let id = device.address()
+        self.id = id
+        tests = TestModel(device) { AudioOutput.isSelected(address: id) }
         status = device.status()
         model = defaults.value(Self.modelKey, for: id) as? String
         rememberModel()
@@ -163,6 +167,7 @@ final class DeviceModel: Identifiable {
     /// Stop keeping this up to date.
     func close() {
         task?.cancel()
+        tests.stop()
     }
 
     func refresh() {

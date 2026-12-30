@@ -45,6 +45,16 @@ extension ErrorInfo {
         }
     }
 
+    /// Why a test has not been completed.
+    var testMessage: Message {
+        let details = switch kind {
+        case .rejected: "The headphones refused this. Make sure that you wear both sides."
+        case .noResponse: "The headphones are not responding."
+        case .notAccepted, .cancelled, .other: "The connection may have been lost."
+        }
+        return Message(title: "The test was not completed", details: details)
+    }
+
     /// Why a setting could not be changed.
     func message(changing property: Property) -> Message {
         let details: String? = switch kind {

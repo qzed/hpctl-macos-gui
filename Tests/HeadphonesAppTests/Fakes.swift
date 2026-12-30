@@ -5,7 +5,7 @@ import HeadphonesCore
 
 extension DeviceStatus {
     init(name: String?, model: String? = nil, state: ConnectionState, battery: [BatteryLevel]) {
-        self.init(name: name, model: model, state: state, battery: battery, properties: [], groups: [])
+        self.init(name: name, model: model, state: state, battery: battery, properties: [], tests: [], groups: [])
     }
 }
 
@@ -160,8 +160,10 @@ final class Source<Value: Sendable>: @unchecked Sendable {
     private let stream: AsyncStream<Value>
     private let continuation: AsyncStream<Value>.Continuation
 
-    init(_ value: Value) {
-        (stream, continuation) = AsyncStream.makeStream()
+    init() { (stream, continuation) = AsyncStream.makeStream() }
+
+    convenience init(_ value: Value) {
+        self.init()
         continuation.yield(value)
     }
 
@@ -222,6 +224,43 @@ final class FakeChange: SettingChange, @unchecked Sendable {
     override func error() async -> ErrorInfo? { await source.next() ?? nil }
 }
 
+/// Ends once told to, or right away when stopped.
+final class FakeTest: RunningTest, @unchecked Sendable {
+    let source: Source<TestOutcome>
+
+    init() {
+        source = Source()
+        super.init(noHandle: NoHandle())
+    }
+
+    required init(unsafeFromHandle handle: UInt64) { fatalError() }
+
+    override func outcome() async -> TestOutcome? { await source.next() }
+    override func stop() { source.send(.failed(error: ErrorInfo(kind: .cancelled, message: ""))) }
+}
+
+let eartipTest = Test(
+    id: "eartip-fit-test", label: "Eartip fit test", description: "Long description", group: "wearing", duration: 40)
+
+func makeResults(left: String, right: String) -> [TestResult] {
+    let verdict = { (name: String) in
+        Choice(
+            number: 0, name: name, label: name == "good" ? "Good" : "Needs adjustment",
+            description: name == "good" ? "The eartip fits well." : "Try reseating the bud or a different eartip.",
+            isReadOnly: false)
+    }
+    let scores = { (name: String) in
+        [
+            TestScore(id: "fit", label: "Fit score", value: name == "good" ? "141" : "52", description: "A fit score between 80 and 200 is good."),
+            TestScore(id: "noise", label: "Noise score", value: "7", description: "A noise score of up to 40 is good."),
+        ]
+    }
+    return [
+        TestResult(id: "left", label: "Left bud", verdict: verdict(left), scores: scores(left)),
+        TestResult(id: "right", label: "Right bud", verdict: verdict(right), scores: scores(right)),
+    ]
+}
+
 final class FakeDevice: HeadphonesDevice, @unchecked Sendable {
     let updates: FakeStatusUpdates
     private let fakeAddress: String
@@ -229,6 +268,7 @@ final class FakeDevice: HeadphonesDevice, @unchecked Sendable {
     private(set) var refreshed = 0
     private(set) var previews: [PropertyValue] = []
     private(set) var changes: [PropertyValue] = []
+    private(set) var tests: [FakeTest] = []
 
     /// Why changing settings fails, if so.
     var error: ErrorInfo?
@@ -282,6 +322,11 @@ final class FakeDevice: HeadphonesDevice, @unchecked Sendable {
     }
 
     override func preview(id: String, value: PropertyValue) { previews.append(value) }
+
+    override func runTest(id: String) -> RunningTest {
+        tests.append(FakeTest())
+        return tests.last!
+    }
 
     override func details() async -> [Detail] {
         [

@@ -14,14 +14,15 @@ mod updates;
 use std::sync::{Arc, Mutex};
 
 use headphones::rfcomm;
-use headphones::{CancellationToken, PropertyId, Registry};
+use headphones::action::Record;
+use headphones::{ActionId, CancellationToken, PropertyId, Registry};
 use tokio::runtime::{Handle, Runtime};
 use tokio::task::JoinHandle;
 use tracing_subscriber::EnvFilter;
 
 pub use types::{
     BluetoothState, Choice, ConnectionState, Detail, DeviceStatus, ErrorInfo, ErrorKind, Group, PresetCurve, Property, PropertyKind,
-    PropertyValue,
+    PropertyValue, Test, TestOutcome, TestResult, TestScore,
 };
 pub use updates::{BluetoothUpdates, DeviceUpdates, StatusUpdates};
 
@@ -252,6 +253,38 @@ impl HeadphonesDevice {
             }
         });
     }
+
+    /// Start a test, see [`DeviceStatus::tests`]. Plays the sound needed for it
+    /// on the current audio output.
+    pub fn run_test(&self, id: String) -> Arc<RunningTest> {
+        let stop = CancellationToken::new();
+
+        let task = self.runtime.spawn({
+            let (device, stop) = (self.device.clone(), stop.clone());
+            async move {
+                match run_test(&device, id, stop).await {
+                    Ok(results) => TestOutcome::Completed { results },
+                    Err(err) => TestOutcome::Failed { error: ErrorInfo::from(&err) },
+                }
+            }
+        });
+
+        Arc::new(RunningTest { stop, task: tokio::sync::Mutex::new(Some(task)) })
+    }
+}
+
+async fn run_test(
+    device: &headphones::ManagedDevice,
+    id: String,
+    stop: CancellationToken,
+) -> Result<Vec<TestResult>, headphones::Error> {
+    let id = ActionId::new(id).map_err(|_| headphones::Error::Unsupported)?;
+    let snapshot = device.status().snapshot.ok_or(headphones::Error::Unavailable)?;
+    let info = snapshot.description().action(&id).ok_or(headphones::Error::Unsupported)?;
+
+    // The default parameters include playing the sound.
+    let record = device.run(&id, Record::new(), stop).await?;
+    Ok(TestResult::from_record(&info.result, &record))
 }
 
 
@@ -271,6 +304,36 @@ impl SettingChange {
         *task = None;
 
         result.err().map(|err| ErrorInfo::from(&err))
+    }
+}
+
+
+/// A test being run. Continues if this is dropped, call [`Self::stop`] if the
+/// result is not of interest any more.
+#[derive(uniffi::Object)]
+pub struct RunningTest {
+    stop: CancellationToken,
+    task: tokio::sync::Mutex<Option<JoinHandle<TestOutcome>>>,
+}
+
+#[uniffi::export]
+impl RunningTest {
+    /// Stop the test. The headphones are back to normal once [`Self::outcome`]
+    /// returns. Does nothing if the test has ended.
+    pub fn stop(&self) {
+        self.stop.cancel();
+    }
+
+    /// Wait until the test has ended. Only returns the outcome once.
+    pub async fn outcome(&self) -> Option<TestOutcome> {
+        let mut task = self.task.lock().await;
+
+        // Cancelled if the manager has been dropped.
+        let outcome = task.as_mut()?.await
+            .unwrap_or_else(|_| TestOutcome::Failed { error: ErrorInfo::from(&headphones::Error::Cancelled) });
+        *task = None;
+
+        Some(outcome)
     }
 }
 

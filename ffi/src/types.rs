@@ -152,7 +152,11 @@ pub struct DeviceStatus {
     /// them. Empty if not known.
     pub properties: Vec<Property>,
 
-    /// The groups of the properties and details, in the order to show them.
+    /// Tests that can be run right now.
+    pub tests: Vec<Test>,
+
+    /// The groups of the properties, tests, and details, in the order to show
+    /// them.
     pub groups: Vec<Group>,
 }
 
@@ -172,6 +176,11 @@ impl From<&headphones::Status> for DeviceStatus {
             properties: snapshot.iter()
                 .flat_map(|snapshot| snapshot.properties())
                 .filter_map(|(info, status)| Property::new(info, status))
+                .collect(),
+            tests: snapshot.iter()
+                .flat_map(|snapshot| snapshot.actions())
+                .filter(|(_, status)| status.relevant)
+                .filter_map(|(info, _)| Test::new(info))
                 .collect(),
             groups: snapshot.iter()
                 .flat_map(|snapshot| &snapshot.description().groups)
@@ -470,6 +479,116 @@ impl From<PropertyValue> for headphones::Value {
 }
 
 
+/// A test the headphones can run, e.g. of the fit of the eartips. This is a
+/// [`headphones::ActionInfo`] with results, there are no other actions in the
+/// app yet.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Test {
+    /// See [`headphones::known::action`].
+    pub id: String,
+
+    /// Short name, e.g. `Eartip fit test`.
+    pub label: String,
+
+    /// Description, including what the user needs to do.
+    pub description: Option<String>,
+
+    /// What this belongs to, see [`headphones::known::group`].
+    pub group: Option<String>,
+
+    /// How long this takes at most, if known.
+    pub duration: Option<Duration>,
+}
+
+impl Test {
+    /// Returns nothing for other actions, and for those not meant for users.
+    fn new(info: &headphones::ActionInfo) -> Option<Self> {
+        if info.result.is_empty() || info.info.prominence == Prominence::Internal {
+            return None;
+        }
+
+        Some(Self {
+            id: info.id.to_string(),
+            label: info.info.label.clone(),
+            description: info.info.description.clone(),
+            group: info.info.group.as_ref().map(ToString::to_string),
+            duration: info.duration,
+        })
+    }
+}
+
+/// Verdict of a test for a part of the headphones.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct TestResult {
+    pub id: String,
+
+    /// What this is about, e.g. `Left bud`.
+    pub label: String,
+
+    /// The verdict, e.g. `good`, and what to do about it as description.
+    pub verdict: Choice,
+
+    /// What the verdict is based on.
+    pub scores: Vec<TestScore>,
+}
+
+/// Something measured by a test, e.g. how well an eartip fits.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct TestScore {
+    pub id: String,
+    pub label: String,
+    pub value: String,
+
+    /// Description, e.g. which values are good.
+    pub description: Option<String>,
+}
+
+impl TestResult {
+    /// The verdicts in the result of a test: the first choice for each part. The
+    /// numbers are the scores they are based on, without those not available.
+    pub(crate) fn from_record(
+        fields: &[headphones::action::FieldInfo],
+        record: &headphones::action::Record,
+    ) -> Vec<Self> {
+        use headphones::{Value, ValueKind};
+
+        fields.iter()
+            .filter_map(|part| {
+                let (ValueKind::Record(fields), Value::Record(values)) = (&part.kind, record.get(&part.id)?) else {
+                    return None;
+                };
+
+                let verdict = fields.iter().find_map(|field| match (&field.kind, values.get(&field.id)?) {
+                    (ValueKind::Choice(choices), Value::Choice(number)) => choices.iter().find(|c| c.number == *number),
+                    _ => None,
+                })?;
+
+                let scores = fields.iter()
+                    .filter(|field| matches!(field.kind, ValueKind::Int { .. } | ValueKind::Float { .. }))
+                    .filter_map(|field| Some(TestScore {
+                        id: field.id.to_string(),
+                        label: field.info.title(),
+                        value: field.kind.label(values.get(&field.id)?),
+                        description: field.info.description.clone(),
+                    }))
+                    .collect();
+
+                Some(Self { id: part.id.to_string(), label: part.info.title(), verdict: verdict.into(), scores })
+            })
+            .collect()
+    }
+}
+
+/// How a test has ended.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum TestOutcome {
+    Completed { results: Vec<TestResult> },
+
+    /// With [`ErrorKind::Cancelled`] if it has been stopped.
+    Failed { error: ErrorInfo },
+}
+
+
 /// What went wrong.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct ErrorInfo {
@@ -595,6 +714,56 @@ mod test {
             value: "1.2".into(),
         };
         assert_eq!(details, [expected]);
+    }
+
+    #[test]
+    fn test_test() {
+        use headphones::action::{ActionInfo, FieldInfo, Record};
+        use headphones::value::Choice;
+        use headphones::{known, ChoiceName, FieldId, Info, Value, ValueKind};
+
+        let (seal, score) = (FieldId::from_static("seal"), FieldId::from_static("score"));
+        let (left, right) = (FieldId::from_static("left"), FieldId::from_static("right"));
+
+        let choice = |number, name| Choice {
+            number,
+            name: ChoiceName::from_static(name),
+            label: name.into(),
+            description: None,
+            read_only: false,
+        };
+        let fields = || vec![
+            FieldInfo::new(score.clone(), "Score", ValueKind::Float { min: None, max: None, step: None, unit: None }),
+            FieldInfo::new(seal.clone(), "Seal", ValueKind::Choice(vec![choice(0, "good"), choice(1, "bad")])),
+        ];
+        let info = ActionInfo {
+            id: known::action::EARTIP_FIT_TEST,
+            info: Info::new("Test").group(known::group::WEARING),
+            params: vec![],
+            result: vec![
+                FieldInfo::record(left.clone(), "Left bud", fields()),
+                FieldInfo::record(right, "Right bud", fields()),
+            ],
+            duration: Some(Duration::from_secs(40)),
+            recovery: None,
+        };
+
+        let test = Test::new(&info).unwrap();
+        assert_eq!((test.id.as_str(), test.group.as_deref()), ("eartip-fit-test", Some("wearing")));
+        assert_eq!(test.duration, Some(Duration::from_secs(40)));
+
+        // The verdicts, without parts that have none.
+        let bud = Record::new().with(score, Value::Float(7.0)).with(seal, Value::Choice(1));
+        let results = TestResult::from_record(&info.result, &Record::new().with(left, Value::Record(bud)));
+        assert_eq!(results.len(), 1);
+        assert_eq!((results[0].label.as_str(), results[0].verdict.name.as_str()), ("Left bud", "bad"));
+        assert_eq!(results[0].scores.len(), 1);
+        assert_eq!((results[0].scores[0].label.as_str(), results[0].scores[0].value.as_str()), ("Score", "7"));
+
+        // Not a test, or not for users.
+        assert_eq!(Test::new(&ActionInfo { result: vec![], ..info.clone() }), None);
+        let internal = Info { prominence: Prominence::Internal, ..info.info.clone() };
+        assert_eq!(Test::new(&ActionInfo { info: internal, ..info }), None);
     }
 
     #[test]

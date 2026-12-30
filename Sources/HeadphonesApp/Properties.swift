@@ -20,8 +20,13 @@ enum KnownGroup {
     static let `case` = "case"
 }
 
+enum KnownTest {
+    static let eartipFit = "eartip-fit-test"
+}
+
 enum KnownChoice {
     static let custom = "custom"
+    static let good = "good"
 }
 
 /// One of the values that can be selected for a property.
