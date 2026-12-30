@@ -14,7 +14,7 @@ dependencies = [
 [[package]]
 name = "airoha"
 version = "0.1.0"
-source = "git+https://github.com/qzed/hpctl?rev=21de88a789019eb9cf256669143cac65684777b2#21de88a789019eb9cf256669143cac65684777b2"
+source = "git+https://github.com/qzed/hpctl?rev=f970be1de1ba63eb2fa38d83816a404072a44a3c#f970be1de1ba63eb2fa38d83816a404072a44a3c"
 dependencies = [
  "bytes",
  "tokio",
@@ -121,7 +121,7 @@ dependencies = [
 [[package]]
 name = "beyerdynamic"
 version = "0.1.0"
-source = "git+https://github.com/qzed/hpctl?rev=21de88a789019eb9cf256669143cac65684777b2#21de88a789019eb9cf256669143cac65684777b2"
+source = "git+https://github.com/qzed/hpctl?rev=f970be1de1ba63eb2fa38d83816a404072a44a3c#f970be1de1ba63eb2fa38d83816a404072a44a3c"
 dependencies = [
  "airoha",
  "bytes",
@@ -553,7 +553,7 @@ dependencies = [
 [[package]]
 name = "gaia"
 version = "0.1.0"
-source = "git+https://github.com/qzed/hpctl?rev=21de88a789019eb9cf256669143cac65684777b2#21de88a789019eb9cf256669143cac65684777b2"
+source = "git+https://github.com/qzed/hpctl?rev=f970be1de1ba63eb2fa38d83816a404072a44a3c#f970be1de1ba63eb2fa38d83816a404072a44a3c"
 dependencies = [
  "bytes",
  "futures",
@@ -594,7 +594,7 @@ dependencies = [
 [[package]]
 name = "googlepixel"
 version = "0.1.0"
-source = "git+https://github.com/qzed/hpctl?rev=21de88a789019eb9cf256669143cac65684777b2#21de88a789019eb9cf256669143cac65684777b2"
+source = "git+https://github.com/qzed/hpctl?rev=f970be1de1ba63eb2fa38d83816a404072a44a3c#f970be1de1ba63eb2fa38d83816a404072a44a3c"
 dependencies = [
  "futures",
  "headphones-model",
@@ -626,7 +626,7 @@ checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 [[package]]
 name = "headphones"
 version = "0.1.0"
-source = "git+https://github.com/qzed/hpctl?rev=21de88a789019eb9cf256669143cac65684777b2#21de88a789019eb9cf256669143cac65684777b2"
+source = "git+https://github.com/qzed/hpctl?rev=f970be1de1ba63eb2fa38d83816a404072a44a3c#f970be1de1ba63eb2fa38d83816a404072a44a3c"
 dependencies = [
  "beyerdynamic",
  "futures",
@@ -653,7 +653,7 @@ dependencies = [
 [[package]]
 name = "headphones-model"
 version = "0.1.0"
-source = "git+https://github.com/qzed/hpctl?rev=21de88a789019eb9cf256669143cac65684777b2#21de88a789019eb9cf256669143cac65684777b2"
+source = "git+https://github.com/qzed/hpctl?rev=f970be1de1ba63eb2fa38d83816a404072a44a3c#f970be1de1ba63eb2fa38d83816a404072a44a3c"
 
 [[package]]
 name = "heck"
@@ -754,7 +754,7 @@ checksum = "baee0bbc17ce759db233beb01648088061bf678383130602a298e6998eedb2d8"
 [[package]]
 name = "maestro"
 version = "0.2.1"
-source = "git+https://github.com/qzed/hpctl?rev=21de88a789019eb9cf256669143cac65684777b2#21de88a789019eb9cf256669143cac65684777b2"
+source = "git+https://github.com/qzed/hpctl?rev=f970be1de1ba63eb2fa38d83816a404072a44a3c#f970be1de1ba63eb2fa38d83816a404072a44a3c"
 dependencies = [
  "arrayvec",
  "bytes",
@@ -1126,7 +1126,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 [[package]]
 name = "rfcomm"
 version = "0.1.0"
-source = "git+https://github.com/qzed/hpctl?rev=21de88a789019eb9cf256669143cac65684777b2#21de88a789019eb9cf256669143cac65684777b2"
+source = "git+https://github.com/qzed/hpctl?rev=f970be1de1ba63eb2fa38d83816a404072a44a3c#f970be1de1ba63eb2fa38d83816a404072a44a3c"
 dependencies = [
  "bluer",
  "dispatch2",
