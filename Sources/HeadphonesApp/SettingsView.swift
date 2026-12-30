@@ -346,8 +346,8 @@ private struct SettingsRowView: View {
                 ForEach(sides) { side in
                     GridRow {
                         Text(side.label).frame(maxWidth: .infinity, alignment: .leading)
-                        picker(side.left, label: "\(side.label), left")
-                        picker(side.right, label: "\(side.label), right")
+                        control(side.left, label: "\(side.label), left")
+                        control(side.right, label: "\(side.label), right")
                     }
                 }
             }
@@ -361,8 +361,16 @@ private struct SettingsRowView: View {
             .gridColumnAlignment(.trailing)
     }
 
-    @ViewBuilder private func picker(_ property: Property?, label: String) -> some View {
-        if let property {
+    @ViewBuilder private func control(_ property: Property?, label: String) -> some View {
+        if let property, !property.isSetting {
+            Text(property.valueLabel ?? "–")
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .frame(width: 160, alignment: .trailing)
+                .help(property.description ?? "")
+                .accessibilityLabel(label)
+                .accessibilityValue(property.valueLabel ?? "Unknown")
+        } else if let property {
             Picker(label, selection: property.binding { device.change(property, to: $0) }) {
                 ForEach(property.shownOptions) { Text($0.label).tag(Optional($0.value)) }
             }

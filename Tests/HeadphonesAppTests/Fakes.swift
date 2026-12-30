@@ -63,6 +63,11 @@ func settings(blocked: String? = nil) -> [Property] {
     let touch = { (id: String, label: String, part: Part, value: UInt32) in
         makeProperty(id, label, "touch-controls", actions, .choice(number: value), part: part, blocked: blocked)
     }
+    let exposure = { (id: String, label: String, part: Part, percent: Double) in
+        makeProperty(
+            id, label, "hearing", .float(min: 0, max: nil, step: nil), .float(value: percent), part: part,
+            isSetting: false, valueLabel: "\(Int(percent))%")
+    }
     let modes = [Choice](["Noise cancelling", "Off", "Transparency"].enumerated().map {
         Choice(number: UInt32($0), name: $1, label: $1, description: nil, isReadOnly: false)
     })
@@ -76,7 +81,8 @@ func settings(blocked: String? = nil) -> [Property] {
         makeProperty("loop", "Noise control modes to switch between", "touch-controls", .flags(choices: modes, min: 2), .flags(numbers: [0, 2])),
         makeProperty("play-pause", "Auto play/pause", "wearing", .switch, on),
         makeProperty("sidetone", "Sidetone", "calls", makeChoices(["Off", "1", "2", "3", "4", "5"]), .choice(number: 2)),
-        makeProperty("exposure", "Last 24 hours", "hearing", .float(min: 0, max: nil, step: nil), .float(value: 34), prominence: .main, isSetting: false, valueLabel: "34%"),
+        exposure("daily-left", "Last 24 hours", .left, 34), exposure("weekly-left", "Last 7 days", .left, 12),
+        exposure("daily-right", "Last 24 hours", .right, 36), exposure("weekly-right", "Last 7 days", .right, 13),
         makeProperty("voice-prompts", "Voice prompts", "voice-prompts", .switch, on),
         makeProperty("language", "Language", "voice-prompts", makeChoices(["English", "German"]), .choice(number: 0), interruption: .restart),
         makeProperty("play-status", "Playback", "device", makeChoices(["Playing"]), .choice(number: 0), prominence: .detail, isSetting: false),

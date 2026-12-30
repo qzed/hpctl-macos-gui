@@ -26,6 +26,11 @@ struct SettingsTests {
         #expect(sides.map(\.label) == ["Tap", "Double tap"])
         #expect(sides.map { [$0.left?.id, $0.right?.id] } == [["tap-left", "tap-right"], ["double-left", "double-right"]])
 
+        // Same for states.
+        guard case .sides(let exposure) = sections[4].rows.first else { return #expect(Bool(false)) }
+        #expect(sections[4].rows.count == 1 && exposure.map(\.label) == ["Last 24 hours", "Last 7 days"])
+        #expect(exposure.map { [$0.left?.valueLabel, $0.right?.valueLabel] } == [["34%", "36%"], ["12%", "13%"]])
+
         // Folded away, but without states that cannot be changed.
         #expect(sections[5].table?.map(\.heading) == ["Power", "Noise control", "Volume"])
         #expect(sections[5].table?.map(\.switches.count) == [3, 2, 2])
