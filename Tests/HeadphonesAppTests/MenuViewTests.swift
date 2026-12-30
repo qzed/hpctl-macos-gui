@@ -43,10 +43,11 @@ struct MenuViewTests {
         let models = [
             buds(.ready, model: "AMIRON 300"),
             DeviceStatus(name: "AVENTHO 300", model: "AVENTHO 300", state: .ready, battery: headset.battery),
+            buds(.ready, model: "Pixel Buds Pro"),
             buds(.connecting(error: nil), model: "Pixel Buds Pro 2"),
         ]
         try await show("models", models)
-        try await show("models-dark", models, collapsed: ["1", "2"], appearance: .darkAqua)
+        try await show("models-dark", models, collapsed: ["1", "2", "3"], appearance: .darkAqua)
         try await show("models-disconnected", [models[0], buds(.disconnected, model: "Pixel Buds Pro 2"), buds(.disconnected)])
         let two = [buds(.ready, properties: noiseControl("anc")), headset]
         try await show("collapsed", two, collapsed: ["0"])
