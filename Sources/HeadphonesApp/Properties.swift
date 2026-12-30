@@ -20,6 +20,10 @@ enum KnownGroup {
     static let `case` = "case"
 }
 
+enum KnownDetail {
+    static let color = "color"
+}
+
 enum KnownTest {
     static let eartipFit = "eartip-fit-test"
 }

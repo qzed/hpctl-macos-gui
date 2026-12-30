@@ -21,7 +21,7 @@ struct DeviceIcon: View {
 
     var body: some View {
         Group {
-            if let model = device.model, let image = Drawings.image(of: model, isDark: colorScheme == .dark) {
+            if let model = device.model, let image = Drawings.image(of: model, color: device.color, isDark: colorScheme == .dark) {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFit()
@@ -47,26 +47,33 @@ struct DeviceIcon: View {
 }
 
 /// The drawings in `Resources/Drawings`, with one for light and one for dark mode for
-/// each model.
+/// each model, and for some of their colors.
 @MainActor
 enum Drawings {
     /// Tests are not part of the app, so these have to set this.
     static var folder = Bundle.main.resourceURL?.appending(path: "Drawings")
 
-    private static var images: [String: NSImage] = [:]
+    /// By their names, without an image for those that do not exist.
+    private static var images: [String: NSImage?] = [:]
 
-    static func image(of model: String, isDark: Bool) -> NSImage? {
-        let name = fileName(of: model, isDark: isDark)
+    /// The drawing in the given color, or the one for all others if there is none.
+    static func image(of model: String, color: String? = nil, isDark: Bool) -> NSImage? {
+        if let color, let image = image(named: fileName(of: model, color: color, isDark: isDark)) { return image }
+        return image(named: fileName(of: model, isDark: isDark))
+    }
+
+    private static func image(named name: String) -> NSImage? {
         if let image = images[name] { return image }
 
-        guard let folder, let image = NSImage(contentsOf: folder.appending(path: name)) else { return nil }
-        images[name] = image
+        let image = folder.flatMap { NSImage(contentsOf: $0.appending(path: name)) }
+        images[name] = .some(image)
         return image
     }
 
-    /// E.g. `amiron-300-light.svg` for `AMIRON 300`.
-    static func fileName(of model: String, isDark: Bool) -> String {
-        let name = model.lowercased().replacing(" ", with: "-")
-        return "\(name)-\(isDark ? "dark" : "light").svg"
+    /// E.g. `amiron-300-light.svg` for `AMIRON 300`, and `pixel-buds-pro-fog-light.svg`
+    /// for a color.
+    static func fileName(of model: String, color: String? = nil, isDark: Bool) -> String {
+        [model, color, isDark ? "dark" : "light"].compactMap { $0 }.joined(separator: "-")
+            .lowercased().replacing(" ", with: "-") + ".svg"
     }
 }

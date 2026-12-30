@@ -109,6 +109,7 @@ final class DeviceModel: Identifiable {
     private(set) var status: DeviceStatus {
         didSet {
             rememberModel()
+            if status.state == .ready, oldValue.state != .ready { findColor() }
             equalizer.statusChanged()
         }
     }
@@ -116,6 +117,9 @@ final class DeviceModel: Identifiable {
     /// Name of the model. The headphones only tell this once connected, so this is
     /// also stored for the next time the app is started.
     private(set) var model: String?
+
+    /// Name of the color, stored as well. Not known for all headphones.
+    private(set) var color: String?
 
     /// Set right after everything else.
     private(set) var equalizer: EqualizerModel!
@@ -136,6 +140,7 @@ final class DeviceModel: Identifiable {
     private var task: Task<Void, Never>?
 
     private static let modelKey = "models"
+    private static let colorKey = "colors"
 
     init(_ device: HeadphonesDevice, profiles: ProfileStore, defaults: UserDefaults) {
         self.device = device
@@ -145,6 +150,7 @@ final class DeviceModel: Identifiable {
         tests = TestModel(device) { AudioOutput.isSelected(address: id) }
         status = device.status()
         model = defaults.value(Self.modelKey, for: id) as? String
+        color = defaults.value(Self.colorKey, for: id) as? String
         rememberModel()
         equalizer = EqualizerModel(self, profiles: profiles, defaults: defaults)
         equalizer.statusChanged()
@@ -156,12 +162,18 @@ final class DeviceModel: Identifiable {
                 if let self, self.status != status { self.status = status }
             }
         }
+        if status.state == .ready { findColor() }
     }
 
     private func rememberModel() {
         guard let current = status.model, current != model else { return }
         model = current
         defaults.set(current, Self.modelKey, for: id)
+    }
+
+    /// The color is one of the details. It never changes, so only read these once.
+    private func findColor() {
+        if color == nil { Task { await loadDetails() } }
     }
 
     /// Stop keeping this up to date.
@@ -208,8 +220,12 @@ final class DeviceModel: Identifiable {
 
     /// Does nothing if these have been read already.
     func loadDetails() async {
-        if details.isEmpty {
-            details = await device.details()
+        guard details.isEmpty else { return }
+        details = await device.details()
+
+        if let current = details.first(where: { $0.id == KnownDetail.color })?.value, current != color {
+            color = current
+            defaults.set(current, Self.colorKey, for: id)
         }
     }
 

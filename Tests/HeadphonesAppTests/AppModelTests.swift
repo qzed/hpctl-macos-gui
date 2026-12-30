@@ -207,4 +207,26 @@ struct AppModelTests {
         task.cancel()
         await task.value
     }
+
+    /// Read once connected, and stored for the next time.
+    @Test func color() async throws {
+        let defaults = UserDefaults.temporary()
+        let connect = { (state: ConnectionState) in
+            DeviceModel(FakeDevice("1", buds(state)), profiles: ProfileStore(url: nil), defaults: defaults)
+        }
+
+        var device = connect(.connecting(error: nil))
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(device.color == nil && device.details.isEmpty)
+        device.close()
+
+        device = connect(.ready)
+        for _ in 0..<1000 where device.color == nil { try await Task.sleep(for: .milliseconds(1)) }
+        #expect(device.color == "Black")
+        device.close()
+
+        device = connect(.disconnected)
+        #expect(device.color == "Black" && device.details.isEmpty)
+        device.close()
+    }
 }

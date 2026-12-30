@@ -71,6 +71,7 @@ Signing requires the certificate and its password as secrets `CERTIFICATE` and `
 - `Resources`: The icon of the app.
   Compiling it requires Xcode, so the result is included as well. Run `./assets.sh` after changing it.
 - `Resources/Drawings`: Drawings of the headphones, one for light and one for dark mode, named like the model.
+  Those for a certain color have its name as well, the others are used for all colors.
   Models without one are shown with a symbol, and so are headphones before connecting to them for the first time.
 
 Any editor can be used, e.g. VS Code with the extensions for Swift and rust-analyzer.

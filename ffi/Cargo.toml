@@ -11,7 +11,7 @@ crate-type = ["lib", "staticlib"]
 
 [dependencies]
 # Use build.sh with HPCTL=<path> to build with a local checkout instead.
-headphones = { git = "https://github.com/qzed/hpctl", rev = "2443bf18e3764689f4986d1331f7a3e18913279d", default-features = false, features = ["beyerdynamic", "googlepixel", "sound"] }
+headphones = { git = "https://github.com/qzed/hpctl", rev = "cb989857752d8e691971f896780cc704c83dee27", default-features = false, features = ["beyerdynamic", "googlepixel", "sound"] }
 tokio = { version = "1.44.2", features = ["macros", "rt-multi-thread", "sync"] }
 tracing = "0.1.41"
 tracing-subscriber = { version = "0.3.19", features = ["env-filter"] }
